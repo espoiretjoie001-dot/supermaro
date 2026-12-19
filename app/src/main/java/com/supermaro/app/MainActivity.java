@@ -493,7 +493,7 @@ getContext().getSharedPreferences("save", 0).edit()
                 text(hud,28,47,25,Color.WHITE,Paint.Align.LEFT);
                 if (!msg.isEmpty())
                     text(msg,480,92,25,Color.rgb(160,30,30),Paint.Align.CENTER);
-
+                if (state == 3) drawHeli();
                 p.setColor(Color.argb(105,0,0,0));
                 canvas.drawCircle(72,462,48,p); canvas.drawCircle(192,462,48,p);
                 canvas.drawCircle(872,452,58,p);
