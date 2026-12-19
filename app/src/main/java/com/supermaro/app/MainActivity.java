@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
         int[] ql=new int[240]; int qn=0;
 
         GameView(Context c){super(c);
-            mp=MediaPlayer.create(c,R.raw.desert);
+         mp=MediaPlayer.create(c,com.supermaro.app.R.raw.desert);
             if(mp!=null){mp.setLooping(true);mp.setVolume(.6f,.6f);mp.start();}
         }
         void start(){px=80;py=396;vy=0;lv=3;sc=0;col=0;fill=0;camP=0;wv=false;
