@@ -451,7 +451,7 @@ public class MainActivity extends Activity {
 
         @Override protected void onDraw(Canvas c) {
             canvas = c; update();
-            scale = Math.min(getWidth()/960f, getHeight()/540f);
+            scale = getWidth()/960f;
             ox = (getWidth() - 960*scale)/2; oy = (getHeight() - 540*scale)/2;
             c.drawColor(Color.BLACK);
             c.save(); c.translate(ox,oy); c.scale(scale,scale);
