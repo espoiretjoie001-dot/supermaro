@@ -1,5 +1,4 @@
-package com.supermaro.game;
-
+package com.supermaro.app;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.*;
