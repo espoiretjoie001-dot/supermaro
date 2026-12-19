@@ -234,9 +234,14 @@ int world = 0;
                     px = goalX - 10;
                     msg = "اجمع كل القطرات أولًا: " + got + "/" + drops.size();
                 } else {
-                    score += lives * 300; state = 2;
-                    endTitle = "أعدت الحياة إلى الواحة";
-                    sfx("win");
+                    score += lives * 300; state = 3;
+heliStart = System.currentTimeMillis();
+endTitle = "أعدت الحياة إلى الواحة";
+sfx("win");
+getContext().getSharedPreferences("save", 0).edit()
+    .putInt("unlocked", Math.max(world + 1,
+        getContext().getSharedPreferences("save", 0).getInt("unlocked", 0)))
+    .apply();
                 }
             }
         }
