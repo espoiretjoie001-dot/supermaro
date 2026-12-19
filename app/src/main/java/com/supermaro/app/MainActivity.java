@@ -23,6 +23,8 @@ public class MainActivity extends Activity {
         ArrayList<float[]> springs = new ArrayList<>(), parts = new ArrayList<>();
         ArrayList<Object[]> texts = new ArrayList<>();
         boolean left, right, jumpHeld, prevJump;
+        long heliStart;
+int world = 0;
         int state = 0, mode = 0, tick = 0, lives = 3, got = 0, score = 0;
         int inv = 0, shake = 0, timeLeft = 0, note = 0, jumps = 0, groundIdx = -1;
         float px = 80, py = 400, vx, vy, cam, face = 1, goalX = 3250;
