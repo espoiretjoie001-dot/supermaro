@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         String[] descs = {"اعبر الواحة واجمع القطرات", "اصِل قبل انتهاء الوقت",
                 "مسافة أطول وسرعة أكبر", "قلب واحد واجمع كل القطرات"};
 
-        Game(Context c) { super(c); setFocusable(true); musicLoop(); }
+        Game(Context c) { super(c); setFocusable(true); }
 
         void musicLoop() {
             handler.postDelayed(() -> {
