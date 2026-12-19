@@ -1,263 +1,506 @@
-package com.supermaro.app;
-import android.app.*;
-import android.content.pm.ActivityInfo;
+package com.supermaro.game;
+
+import android.app.Activity;
+import android.content.Context;
 import android.graphics.*;
+import android.media.*;
 import android.os.*;
 import android.view.*;
 import java.util.*;
 
 public class MainActivity extends Activity {
-    protected void onCreate(Bundle b) {
+    @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
         setContentView(new Game(this));
     }
 
-    class Game extends View {
+    static class Game extends View {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ArrayList<float[]> plats = new ArrayList<>();
-        ArrayList<float[]> coins = new ArrayList<>();
-        ArrayList<float[]> foes = new ArrayList<>();
-        boolean[] used;
-        float px, py, vx, vy, cam;
-        boolean ground, left, right, jumpHeld;
-        int hearts, score, got, state, invuln;
-        HashMap<Integer,Integer> touches = new HashMap<>();
+        Handler handler = new Handler(Looper.getMainLooper());
+        ArrayList<float[]> plats = new ArrayList<>(), drops = new ArrayList<>();
+        ArrayList<float[]> foes = new ArrayList<>(), spikes = new ArrayList<>();
+        ArrayList<float[]> springs = new ArrayList<>(), parts = new ArrayList<>();
+        ArrayList<Object[]> texts = new ArrayList<>();
+        boolean left, right, jumpHeld, prevJump;
+        int state = 0, mode = 0, tick = 0, lives = 3, got = 0, score = 0;
+        int inv = 0, shake = 0, timeLeft = 0, note = 0, jumps = 0, groundIdx = -1;
+        float px = 80, py = 400, vx, vy, cam, face = 1, goalX = 3250;
+        float scale = 1, ox, oy;
+        String msg = "", endTitle = "";
+        int[] melody = {523,587,659,784,659,587,523,587,440,523,587,659,587,523,440,392};
+        int[] bass = {131,196,175,196,147,196,131,196};
+        String[] modes = {"المغامرة", "سباق الوقت", "لا نهاية", "التحدي"};
+        String[] descs = {"اعبر الواحة واجمع القطرات", "اصِل قبل انتهاء الوقت",
+                "مسافة أطول وسرعة أكبر", "قلب واحد واجمع كل القطرات"};
 
-        Game(android.content.Context c) { super(c); reset(); }
+        Game(Context c) { super(c); setFocusable(true); musicLoop(); }
 
-        void plat(float x,float y,float w,float h,float t){
-            plats.add(new float[]{x,y,w,h,t});
-        }
-        void coinRow(float x,float y,int n){
-            for(int i=0;i<n;i++) coins.add(new float[]{x+i*44,y,0});
-        }
-        void foe(float x,float min,float max){
-            foes.add(new float[]{x,428,-1,min,max,1});
-        }
-
-        void reset(){
-            plats.clear(); coins.clear(); foes.clear();
-            px=80; py=400; vx=0; vy=0; cam=0;
-            hearts=3; score=0; got=0; state=0; invuln=0;
-            plat(0,460,900,90,0);
-            plat(980,460,700,90,0);
-            plat(1760,460,760,90,0);
-            plat(2600,460,1100,90,0);
-            plat(300,340,48,48,2); plat(348,340,48,48,1);
-            plat(396,340,48,48,2); plat(444,340,48,48,1);
-            plat(372,220,48,48,2);
-            plat(620,380,70,80,3);
-            plat(1050,350,150,28,1); plat(1280,270,150,28,1);
-            plat(1500,350,48,48,2);
-            plat(1900,370,70,90,3); plat(2150,330,180,28,1);
-            plat(2450,250,150,28,1);
-            plat(2850,340,48,48,2); plat(2898,340,48,48,1);
-            plat(2946,340,48,48,2);
-            for(int i=0;i<6;i++) plat(3150+i*48,460-(i+1)*48,48,(i+1)*48,4);
-            coinRow(300,290,4); coinRow(1050,300,3);
-            coinRow(1280,220,3); coinRow(2150,280,4);
-            coinRow(2450,200,3); coinRow(2850,290,3);
-            foe(700,520,850); foe(1200,1000,1600);
-            foe(2050,1780,2480); foe(3000,2650,3100);
-            used = new boolean[plats.size()];
-        }
-              boolean hit(float[] r){
-            return px < r[0]+r[2] && px+36 > r[0] &&
-                   py < r[1]+r[3] && py+44 > r[1];
+        void musicLoop() {
+            handler.postDelayed(() -> {
+                if (state != 2) {
+                    tone(melody[note % 16], 180, .09f);
+                    if (note % 2 == 0) tone(bass[(note / 2) % 8], 330, .07f);
+                    note++;
+                }
+                musicLoop();
+            }, 235);
         }
 
-        void update(){
-            if(state != 0) return;
-            vx = left ? -4.6f : right ? 4.6f : 0;
-            if(jumpHeld && ground){ vy = -15.5f; ground = false; }
-            vy = Math.min(vy + 0.75f, 16);
-            px = Math.max(0, px + vx);
-            for(float[] r : plats) if(hit(r)){
-                if(vx > 0) px = r[0] - 36;
-                else if(vx < 0) px = r[0] + r[2];
-            }
-            py += vy; ground = false;
-            for(int i=0;i<plats.size();i++){
-                float[] r = plats.get(i);
-                if(hit(r)){
-                    if(vy > 0){ py = r[1] - 44; vy = 0; ground = true; }
-                    else if(vy < 0){
-                        py = r[1] + r[3]; vy = 0;
-                        if(r[4]==2 && !used[i]){
-                            used[i]=true; got++; score += 100;
-                        }
+        void tone(int freq, int ms, float vol) {
+            new Thread(() -> {
+                try {
+                    int rate = 44100, n = rate * ms / 1000;
+                    short[] buf = new short[n];
+                    for (int i = 0; i < n; i++) {
+                        double env = 1.0 - (double) i / n;
+                        buf[i] = (short) (Math.sin(2 * Math.PI * freq * i / rate)
+                                * 32767 * vol * env);
                     }
-                }
-            }
-            for(float[] c : coins){
-                if(c[2]==0 && Math.abs(px+18-c[0])<34 &&
-                   Math.abs(py+22-c[1])<40){
-                    c[2]=1; got++; score += 100;
-                }
-            }
-            if(invuln > 0) invuln--;
-            for(float[] f : foes){
-                if(f[5]==0) continue;
-                f[0] += f[2] * 1.2f;
-                if(f[0] < f[3] || f[0] > f[4]) f[2] = -f[2];
-                if(px < f[0]+36 && px+36 > f[0] &&
-                   py < f[1]+32 && py+44 > f[1]){
-                    if(vy > 2 && py+44-f[1] < 26){
-                        f[5]=0; vy=-10; score += 200;
-                    } else if(invuln==0){
-                        hearts--; invuln=90; px -= 50;
-                        if(hearts <= 0) state = 2;
-                    }
-                }
-            }
-            if(py > 620){
-                hearts--;
-                if(hearts <= 0) state = 2;
-                else {
-                    px = px<900 ? 80 : px<1680 ? 1000 :
-                         px<2520 ? 1780 : 2620;
-                    py = 300; vy = 0;
-                }
-            }
-            if(px > 3480){ state = 1; score += hearts * 500; }
-            float s = getHeight() / 540f;
-            float viewW = getWidth() / s;
-            cam = Math.max(0, Math.min(px - viewW*0.38f, 3700-viewW));
+                    AudioTrack at = new AudioTrack(AudioManager.STREAM_MUSIC, rate,
+                            AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                            n * 2, AudioTrack.MODE_STATIC);
+                    at.write(buf, 0, n); at.play();
+                    Thread.sleep(ms + 40); at.release();
+                } catch (Exception ignored) {}
+            }).start();
         }
 
-        public boolean onTouchEvent(MotionEvent e){
-            int a = e.getActionMasked();
-            if(state != 0){
-                if(a == MotionEvent.ACTION_UP) reset();
-                return true;
+        void sfx(String s) {
+            if (s.equals("jump")) { tone(420,90,.16f); handler.postDelayed(() -> tone(760,110,.14f),55); }
+            if (s.equals("drop")) { tone(980,80,.16f); handler.postDelayed(() -> tone(1470,130,.14f),60); }
+            if (s.equals("stomp")) tone(170,170,.24f);
+            if (s.equals("hurt")) tone(210,280,.22f);
+            if (s.equals("spring")) { tone(300,80,.16f); handler.postDelayed(() -> tone(920,170,.16f),60); }
+            if (s.equals("win")) {
+                int[] f = {523,659,784,1047,1319};
+                for (int i = 0; i < f.length; i++) {
+                    int fr = f[i];
+                    handler.postDelayed(() -> tone(fr,280,.18f), i * 140L);
+                }
             }
-            int skip = (a==MotionEvent.ACTION_UP ||
-                        a==MotionEvent.ACTION_POINTER_UP)
-                       ? e.getPointerId(e.getActionIndex()) : -1;
+        }
+
+        void plat(float x,float y,float w,float h,int t){ plats.add(new float[]{x,y,w,h,t}); }
+        void dropRow(float x,float y,int n){ for(int i=0;i<n;i++) drops.add(new float[]{x+i*44,y,0}); }
+        void foe(float x,float a,float b){ foes.add(new float[]{x,436,1,a,b,1}); }
+
+        void start(int m) {
+            mode = m; state = 1; tick = 0; got = 0; score = 0; inv = 0;
+            lives = m == 3 ? 1 : 3;
+            timeLeft = m == 1 ? 90 * 60 : 0;
+            px = 80; py = 400; vx = vy = cam = 0; face = 1; msg = "";
+            plats.clear(); drops.clear(); foes.clear(); spikes.clear();
+            springs.clear(); parts.clear(); texts.clear();
+
+            if (m == 2) {
+                goalX = 999999;
+                for (int i = 0; i < 60; i++) {
+                    float x = i * 820;
+                    plat(x - 50, 470, 680, 80, 0);
+                    plat(x + 250, 375, 150, 22, 1);
+                    plat(x + 470, 295, 140, 22, 3);
+                    dropRow(x + 270, 325, 3);
+                    dropRow(x + 90, 420, 3);
+                    if (i > 0) foe(x + 180, x + 60, x + 520);
+                    if (i % 3 == 2) spikes.add(new float[]{x + 430, 442, 70});
+                    springs.add(new float[]{x + 655, 448});
+                }
+            } else {
+                goalX = 3250;
+                plat(-100,470,920,80,0); plat(900,470,700,80,0);
+                plat(1680,470,650,80,0); plat(2410,470,1050,80,0);
+                plat(330,375,160,22,1); plat(560,295,150,22,2);
+                plat(800,360,130,22,3); plat(1080,370,170,22,1);
+                plat(1360,285,150,22,2); plat(1580,365,130,22,3);
+                plat(1850,370,170,22,1); plat(2110,290,150,22,2);
+                plat(2320,365,130,22,3); plat(2620,370,170,22,1);
+                plat(2880,290,160,22,2);
+                dropRow(350,325,3); dropRow(580,245,3); dropRow(1100,320,3);
+                dropRow(1380,235,3); dropRow(1870,320,3); dropRow(2130,240,3);
+                dropRow(2640,320,3); dropRow(2900,240,3); dropRow(120,420,4);
+                foe(650,520,760); foe(1180,980,1480); foe(1950,1760,2220);
+                foe(2700,2500,3050); foe(3050,2850,3180);
+                spikes.add(new float[]{1240,442,80});
+                spikes.add(new float[]{2020,442,80});
+                spikes.add(new float[]{2780,442,80});
+                springs.add(new float[]{770,448});
+                springs.add(new float[]{1550,448});
+                springs.add(new float[]{2280,448});
+            }
+        }
+
+        float platX(float[] q) {
+            return q[4] == 3 ? q[0] + (float)Math.sin(tick / 48.0 + q[0]) * 65 : q[0];
+        }
+        boolean hit(float x,float y,float w,float h,float[] q) {
+            float qx = platX(q);
+            return x < qx + q[2] && x + w > qx && y < q[1] + q[3] && y + h > q[1];
+        }
+        void burst(float x,float y,int color,int n) {
+            for (int i = 0; i < n; i++)
+                parts.add(new float[]{x,y,(float)(Math.random()*6-3),
+                        (float)(Math.random()*-5-1),35,color});
+        }
+        void floatText(float x,float y,String s){ texts.add(new Object[]{x,y,s,55}); }
+
+        void hurt(boolean fall) {
+            if (inv > 0 && !fall) return;
+            lives--; inv = 100; shake = 12; sfx("hurt");
+            burst(px + 23, py + 25, Color.RED, 16);
+            if (lives <= 0) { state = 2; endTitle = "انتهت المغامرة"; return; }
+            if (fall) { px = Math.max(80, cam + 90); py = 280; vx = vy = 0; }
+            else { vx = -face * 6; vy = -8; }
+        }
+
+        void update() {
+            tick++;
+            if (inv > 0) inv--;
+            if (shake > 0) shake--;
+            if (state != 1) return;
+
+            if (mode == 1 && --timeLeft <= 0) {
+                state = 2; endTitle = "انتهى الوقت"; return;
+            }
+            if (groundIdx >= 0 && groundIdx < plats.size()) {
+                float[] q = plats.get(groundIdx);
+                if (q[4] == 3)
+                    px += (float)(Math.sin(tick/48.0+q[0]) - Math.sin((tick-1)/48.0+q[0])) * 65;
+            }
+            float speed = mode == 2 ? 5.6f + Math.min(2.5f, px / 9000f) : 5.4f;
+            if (left) { vx = Math.max(vx - .7f, -speed); face = -1; }
+            else if (right) { vx = Math.min(vx + .7f, speed); face = 1; }
+            else vx *= .78f;
+            if (mode == 2 && !left) vx = Math.max(vx, 3.2f);
+
+            vy = Math.min(vy + .75f, 16);
+            px += vx;
+            for (float[] q : plats) if (hit(px,py,46,58,q)) {
+                if (vx > 0) px = platX(q) - 46; else if (vx < 0) px = platX(q) + q[2];
+                vx = 0;
+            }
+            py += vy; groundIdx = -1;
+            for (int i = 0; i < plats.size(); i++) {
+                float[] q = plats.get(i);
+                if (hit(px,py,46,58,q)) {
+                    if (vy > 0) { py = q[1] - 58; vy = 0; jumps = 0; groundIdx = i; }
+                    else if (vy < 0) { py = q[1] + q[3]; vy = 1; }
+                }
+            }
+            if (py > 620) hurt(true);
+
+            for (float[] d : drops) if (d[2] == 0 &&
+                    Math.abs(px + 23 - d[0]) < 38 && Math.abs(py + 29 - d[1]) < 48) {
+                d[2] = 1; got++; score += 100; sfx("drop");
+                burst(d[0], d[1], Color.CYAN, 12);
+                floatText(d[0], d[1] - 20, "+100");
+            }
+            for (float[] s : springs)
+                if (Math.abs(px + 23 - s[0]) < 38 && py + 58 > s[1] && py + 58 < s[1] + 35 && vy >= 0) {
+                    vy = -19; jumps = 1; sfx("spring");
+                    burst(s[0], s[1], Color.YELLOW, 10);
+                }
+            for (float[] s : spikes)
+                if (px + 38 > s[0] && px + 8 < s[0] + s[2] && py + 58 > s[1] + 12) hurt(false);
+
+            for (float[] f : foes) if (f[5] == 1) {
+                f[0] += f[2] * (mode == 2 ? 1.7f : 1.25f);
+                if (f[0] < f[3] || f[0] > f[4]) f[2] *= -1;
+                if (px + 40 > f[0] && px + 6 < f[0] + 58 && py + 58 > f[1] && py < f[1] + 34) {
+                    if (vy > 2 && py + 58 - f[1] < 30) {
+                        f[5] = 0; vy = -11; score += 200; sfx("stomp");
+                        burst(f[0] + 29, f[1] + 15, Color.rgb(160,80,30), 18);
+                        floatText(f[0], f[1] - 15, "+200");
+                    } else hurt(false);
+                }
+            }
+            for (int i = parts.size() - 1; i >= 0; i--) {
+                float[] a = parts.get(i);
+                a[0] += a[2]; a[1] += a[3]; a[3] += .25f;
+                if (--a[4] <= 0) parts.remove(i);
+            }
+            for (int i = texts.size() - 1; i >= 0; i--) {
+                Object[] t = texts.get(i);
+                t[1] = (Float)t[1] - 1; t[3] = (Integer)t[3] - 1;
+                if ((Integer)t[3] <= 0) texts.remove(i);
+            }
+            float target = px - 350;
+            cam += (target - cam) * .12f;
+            if (cam < 0) cam = 0;
+            if (mode != 2 && px > goalX) {
+                if (mode == 3 && got < drops.size()) {
+                    px = goalX - 10;
+                    msg = "اجمع كل القطرات أولًا: " + got + "/" + drops.size();
+                } else {
+                    score += lives * 300; state = 2;
+                    endTitle = "أعدت الحياة إلى الواحة";
+                    sfx("win");
+                }
+            }
+        }
+
+        void doJump() {
+            if (state != 1 || jumps >= 2) return;
+            vy = jumps == 0 ? -15.5f : -13.5f;
+            jumps++; sfx("jump");
+            burst(px + 23, py + 58, Color.WHITE, jumps == 2 ? 14 : 6);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            float x = (e.getX() - ox) / scale, y = (e.getY() - oy) / scale;
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                if (state == 0) {
+                    for (int i = 0; i < 4; i++)
+                        if (x > 275 && x < 685 && y > 158 + i * 76 && y < 218 + i * 76) start(i);
+                    return true;
+                }
+                if (state == 2) {
+                    if (y > 330 && y < 390 && x > 300 && x < 660) start(mode);
+                    if (y > 405 && y < 465 && x > 300 && x < 660) state = 0;
+                    return true;
+                }
+            }
             left = right = jumpHeld = false;
-            if(a != MotionEvent.ACTION_CANCEL){
-                for(int i=0;i<e.getPointerCount();i++){
-                    if(e.getPointerId(i) == skip) continue;
-                    float x=e.getX(i), y=e.getY(i);
-                    if(y > getHeight()*0.5f){
-                        if(x < getWidth()*0.15f) left = true;
-                        else if(x < getWidth()*0.30f) right = true;
-                        else if(x > getWidth()*0.80f) jumpHeld = true;
-                    }
+            if (state == 1) {
+                for (int i = 0; i < e.getPointerCount(); i++) {
+                    if ((e.getActionMasked() == MotionEvent.ACTION_UP ||
+                         e.getActionMasked() == MotionEvent.ACTION_POINTER_UP) &&
+                         i == e.getActionIndex()) continue;
+                    float tx = (e.getX(i) - ox) / scale, ty = (e.getY(i) - oy) / scale;
+                    if (ty > 390 && tx < 130) left = true;
+                    if (ty > 390 && tx >= 130 && tx < 270) right = true;
+                    if (ty > 380 && tx > 790) jumpHeld = true;
                 }
+                if (jumpHeld && !prevJump) doJump();
+                prevJump = jumpHeld;
             }
             return true;
         }
-              protected void onDraw(Canvas cv){
-            update();
-            float s = getHeight() / 540f;
-            p.setColor(Color.rgb(92,148,252));
-            cv.drawRect(0,0,getWidth(),getHeight(),p);
-            cv.save(); cv.scale(s,s); cv.translate(-cam,0);
-            p.setColor(Color.WHITE);
-            for(int i=0;i<8;i++){
-                float x=i*520+120;
-                cv.drawCircle(x,90,34,p); cv.drawCircle(x+42,90,26,p);
-                cv.drawCircle(x-42,96,24,p);
+
+        void text(String s,float x,float y,float size,int color,Paint.Align a) {
+            p.setColor(color); p.setTextSize(size); p.setTextAlign(a);
+            p.setFakeBoldText(true); p.setStyle(Paint.Style.FILL);
+            canvas.drawText(s,x,y,p);
+        }
+        Canvas canvas;
+
+        void palm(float x,float y,float s,int color) {
+            p.setColor(color); p.setStrokeWidth(9*s); p.setStyle(Paint.Style.STROKE);
+            canvas.drawLine(x,y,x+18*s,y-105*s,p);
+            p.setStrokeWidth(6*s);
+            for (int i = -2; i <= 2; i++)
+                canvas.drawLine(x+18*s,y-105*s,x+(18+i*42)*s,y-(128-Math.abs(i)*13)*s,p);
+            p.setStyle(Paint.Style.FILL);
+        }
+
+        void drawBackground() {
+            p.setShader(new LinearGradient(0,0,0,540,
+                    Color.rgb(64,165,220), Color.rgb(255,214,150), Shader.TileMode.CLAMP));
+            canvas.drawRect(0,0,960,540,p); p.setShader(null);
+            p.setColor(Color.rgb(255,236,160));
+            canvas.drawCircle(815 - cam*.03f % 200, 92, 46, p);
+            p.setColor(Color.argb(90,255,255,255));
+            for (int i = 0; i < 6; i++) {
+                float x = (i*230 - cam*.12f) % 1150; if (x < -150) x += 1150;
+                canvas.drawOval(x,55+(i%3)*34,x+130,92+(i%3)*34,p);
             }
-            p.setColor(Color.rgb(46,160,67));
-            for(int i=0;i<6;i++)
-                cv.drawCircle(i*700+200,500,190,p);
-            for(int i=0;i<plats.size();i++){
-                float[] r=plats.get(i); int t=(int)r[4];
-                if(t==0){
-                    p.setColor(Color.rgb(160,96,48));
-                    cv.drawRect(r[0],r[1],r[0]+r[2],r[1]+r[3],p);
-                    p.setColor(Color.rgb(46,160,67));
-                    cv.drawRect(r[0],r[1],r[0]+r[2],r[1]+18,p);
-                } else if(t==3){
-                    p.setColor(Color.rgb(34,150,60));
-                    cv.drawRect(r[0]+6,r[1]+18,r[0]+r[2]-6,r[1]+r[3],p);
-                    cv.drawRect(r[0],r[1],r[0]+r[2],r[1]+24,p);
-                } else {
-                    p.setColor(t==2 && !used[i] ? Color.rgb(245,160,30)
-                               : t==1 ? Color.rgb(190,80,40)
-                               : Color.rgb(210,170,110));
-                    cv.drawRect(r[0],r[1],r[0]+r[2],r[1]+r[3],p);
-                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3);
-                    p.setColor(Color.rgb(90,50,25));
-                    cv.drawRect(r[0],r[1],r[0]+r[2],r[1]+r[3],p);
+            p.setColor(Color.rgb(222,184,120));
+            Path dune = new Path(); dune.moveTo(0,470);
+            for (int x = 0; x <= 960; x += 80)
+                dune.lineTo(x, 390 + (float)Math.sin((x+cam*.35f)/130.0)*42);
+            dune.lineTo(960,540); dune.lineTo(0,540); dune.close();
+            canvas.drawPath(dune,p);
+            for (int i = 0; i < 7; i++) {
+                float x = (i*310 - cam*.55f) % 1250; if (x < -180) x += 1250;
+                palm(x,478,.75f,Color.rgb(35,120,75));
+            }
+        }
+
+        void drawWorld() {
+            for (float[] q : plats) {
+                float x = platX(q); if (x+q[2] < cam-80 || x > cam+1040) continue;
+                int t = (int)q[4];
+                p.setColor(t==0 ? Color.rgb(238,199,126) : t==2 ?
+                        Color.rgb(130,125,135) : Color.rgb(150,95,50));
+                canvas.drawRoundRect(x,q[1],x+q[2],q[1]+q[3],10,10,p);
+                p.setColor(t==0 ? Color.rgb(255,226,155) : t==2 ?
+                        Color.rgb(175,170,180) : Color.rgb(190,130,75));
+                canvas.drawRoundRect(x,q[1],x+q[2],q[1]+14,8,8,p);
+                p.setColor(Color.argb(70,90,55,25));
+                for (float dx = 25; dx < q[2]; dx += 55)
+                    canvas.drawCircle(x+dx,q[1]+32+((int)(dx+q[0])%23),4,p);
+                if (t == 3) {
+                    p.setStrokeWidth(3); p.setStyle(Paint.Style.STROKE);
+                    canvas.drawLine(x+12,q[1],x+12,q[1]-55,p);
+                    canvas.drawLine(x+q[2]-12,q[1],x+q[2]-12,q[1]-55,p);
                     p.setStyle(Paint.Style.FILL);
-                    if(t==2 && !used[i]){
-                        p.setColor(Color.WHITE); p.setTextSize(34);
-                        p.setTextAlign(Paint.Align.CENTER);
-                        cv.drawText("?",r[0]+24,r[1]+36,p);
-                    }
                 }
             }
-            for(float[] c:coins) if(c[2]==0){
-                p.setColor(Color.rgb(255,205,0));
-                cv.drawCircle(c[0],c[1],14,p);
-                p.setColor(Color.rgb(255,235,120));
-                cv.drawCircle(c[0],c[1],8,p);
+            for (float[] s : spikes) {
+                p.setColor(Color.rgb(90,90,100));
+                for (float x = s[0]; x < s[0]+s[2]; x += 18) {
+                    Path tri = new Path();
+                    tri.moveTo(x,s[1]+28); tri.lineTo(x+9,s[1]); tri.lineTo(x+18,s[1]+28);
+                    tri.close(); canvas.drawPath(tri,p);
+                }
             }
-            for(float[] f:foes) if(f[5]==1){
-                p.setColor(Color.rgb(150,85,40));
-                cv.drawCircle(f[0]+18,f[1]+16,18,p);
-                p.setColor(Color.rgb(90,50,25));
-                cv.drawRect(f[0],f[1]+26,f[0]+36,f[1]+32,p);
+            for (float[] s : springs) {
+                p.setColor(Color.RED);
+                canvas.drawRoundRect(s[0]-28,s[1],s[0]+28,s[1]+16,8,8,p);
+                p.setColor(Color.YELLOW);
+                canvas.drawRoundRect(s[0]-20,s[1]+4,s[0]+20,s[1]+11,5,5,p);
+            }
+            for (float[] d : drops) if (d[2] == 0) {
+                float bob = (float)Math.sin(tick/9.0 + d[0]) * 5;
+                p.setColor(Color.rgb(35,170,255));
+                Path drop = new Path();
+                drop.moveTo(d[0],d[1]-20+bob);
+                drop.quadTo(d[0]+17,d[1]+8+bob,d[0],d[1]+17+bob);
+                drop.quadTo(d[0]-17,d[1]+8+bob,d[0],d[1]-20+bob);
+                canvas.drawPath(drop,p);
                 p.setColor(Color.WHITE);
-                cv.drawCircle(f[0]+11,f[1]+13,5,p);
-                cv.drawCircle(f[0]+25,f[1]+13,5,p);
-                p.setColor(Color.BLACK);
-                cv.drawCircle(f[0]+11,f[1]+14,2,p);
-                cv.drawCircle(f[0]+25,f[1]+14,2,p);
+                canvas.drawCircle(d[0]-5,d[1]+3+bob,4,p);
             }
-            p.setColor(Color.rgb(70,70,70));
-            cv.drawRect(3518,180,3524,460,p);
-            p.setColor(Color.rgb(46,160,67));
-            Path flag=new Path();
-            flag.moveTo(3518,185); flag.lineTo(3468,205);
-            flag.lineTo(3518,225); flag.close();
-            cv.drawPath(flag,p);
-            if(invuln%10 < 6){
-                p.setColor(Color.rgb(220,40,40));
-                cv.drawRect(px+4,py,px+32,py+12,p);
-                cv.drawRect(px+22,py+10,px+38,py+15,p);
-                p.setColor(Color.rgb(255,205,160));
-                cv.drawRect(px+7,py+12,px+30,py+26,p);
-                p.setColor(Color.rgb(40,80,220));
-                cv.drawRect(px+6,py+26,px+31,py+40,p);
-                p.setColor(Color.rgb(220,40,40));
-                cv.drawRect(px+2,py+26,px+9,py+36,p);
-                cv.drawRect(px+28,py+26,px+35,py+36,p);
-                p.setColor(Color.rgb(100,55,25));
-                cv.drawRect(px+3,py+40,px+16,py+44,p);
-                cv.drawRect(px+21,py+40,px+34,py+44,p);
+            if (mode != 2) {
+                palm(goalX+55,470,1.25f,Color.rgb(25,135,70));
+                p.setColor(Color.rgb(35,170,255));
+                canvas.drawOval(goalX-35,448,goalX+105,482,p);
+                text("الواحة",goalX+35,300,30,Color.WHITE,Paint.Align.CENTER);
             }
-            cv.restore();
-            p.setColor(Color.WHITE); p.setTextSize(26*s);
-            p.setTextAlign(Paint.Align.LEFT);
-            cv.drawText("♥ x"+hearts+"   ● x"+got+
-                        "   Score "+score,24*s,42*s,p);
-            p.setColor(Color.argb(90,0,0,0));
-            float by=getHeight()-85*s;
-            cv.drawCircle(85*s,by,62*s,p);
-            cv.drawCircle(235*s,by,62*s,p);
-            cv.drawCircle(getWidth()-95*s,by,70*s,p);
-            p.setColor(Color.WHITE); p.setTextSize(44*s);
-            p.setTextAlign(Paint.Align.CENTER);
-            cv.drawText("◀",85*s,by+16*s,p);
-            cv.drawText("▶",235*s,by+16*s,p);
-            cv.drawText("▲",getWidth()-95*s,by+16*s,p);
-            if(state!=0){
-                p.setColor(Color.argb(160,0,0,0));
-                cv.drawRect(0,0,getWidth(),getHeight(),p);
-                p.setColor(Color.WHITE); p.setTextSize(54*s);
-                cv.drawText(state==1?"فزت!":"انتهت اللعبة",
-                            getWidth()/2f,getHeight()/2f,p);
-                p.setTextSize(28*s);
-                cv.drawText("Score "+score+"  -  اضغط للعب مجددًا",
-                            getWidth()/2f,getHeight()/2f+55*s,p);
+            for (float[] f : foes) if (f[5] == 1) drawScorpion(f);
+            for (float[] a : parts) {
+                p.setColor((int)a[5]); canvas.drawCircle(a[0],a[1],5,p);
             }
-            postInvalidateDelayed(16);
+            drawHero();
+            for (Object[] t : texts)
+                text((String)t[2],(Float)t[0],(Float)t[1],24,Color.WHITE,Paint.Align.CENTER);
+        }
+
+        void drawScorpion(float[] f) {
+            float x = f[0], y = f[1], d = f[2];
+            p.setColor(Color.rgb(125,62,28)); p.setStrokeWidth(5);
+            p.setStyle(Paint.Style.STROKE);
+            for (int i = 0; i < 3; i++) {
+                float step = (float)Math.sin(tick/4.0+i*2)*7;
+                canvas.drawLine(x+14+i*14,y+25,x+6+i*14+step,y+38,p);
+                canvas.drawLine(x+14+i*14,y+25,x+24+i*14-step,y+38,p);
+            }
+            canvas.drawArc(x+(d>0?-24:34),y-28,x+(d>0?18:76),y+22,
+                    d>0?90:-90,180,false,p);
+            p.setStyle(Paint.Style.FILL);
+            canvas.drawOval(x,y+8,x+58,y+34,p);
+            canvas.drawCircle(x+(d>0?55:3),y+17,13,p);
+            p.setColor(Color.BLACK);
+            canvas.drawCircle(x+(d>0?59:1),y+13,3,p);
+        }
+
+        void drawHero() {
+            if (inv > 0 && tick % 8 < 4) return;
+            float x = px, y = py;
+            boolean moving = Math.abs(vx) > .6f && groundIdx >= 0;
+            float swing = moving ? (float)Math.sin(tick/3.2) * 15 : 0;
+            float air = groundIdx < 0 ? 10 : 0;
+            p.setColor(Color.argb(70,0,0,0));
+            canvas.drawOval(x+3,y+52,x+45,y+63,p);
+            p.setStrokeWidth(11); p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStyle(Paint.Style.STROKE);
+            p.setColor(Color.rgb(45,55,110));
+            canvas.drawLine(x+18,y+38,x+14+swing,y+56-air,p);
+            canvas.drawLine(x+30,y+38,x+34-swing,y+56,p);
+            p.setColor(Color.rgb(0,145,150));
+            canvas.drawLine(x+15,y+22,x+8-swing*.7f,y+39,p);
+            canvas.drawLine(x+33,y+22,x+42+swing*.7f,y+38,p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.rgb(0,165,165));
+            canvas.drawRoundRect(x+10,y+16,x+38,y+45,10,10,p);
+            p.setColor(Color.rgb(255,150,35));
+            canvas.drawRect(x+10,y+34,x+38,y+41,p);
+            p.setColor(Color.rgb(190,125,80));
+            canvas.drawCircle(x+24,y+8,15,p);
+            p.setColor(Color.WHITE);
+            canvas.drawArc(x+8,y-12,x+41,y+12,180,180,true,p);
+            canvas.drawRoundRect(x+8,y-4,x+41,y+4,5,5,p);
+            p.setColor(Color.rgb(255,150,35));
+            canvas.drawCircle(x+24,y-7,6,p);
+            p.setColor(Color.BLACK);
+            canvas.drawCircle(x+24+face*6,y+8,2.6f,p);
+            p.setStrokeWidth(3); p.setStyle(Paint.Style.STROKE);
+            canvas.drawArc(x+18+face*3,y+9,x+31+face*3,y+18,15,110,false,p);
+            float lx = x + 24 + face*27, ly = y + 42 + (float)Math.sin(tick/6.0)*3;
+            p.setColor(Color.rgb(90,60,25));
+            canvas.drawLine(x+42+swing*.7f,y+38,lx,ly-12,p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.argb(65,255,220,90));
+            canvas.drawCircle(lx,ly,27,p);
+            p.setColor(Color.rgb(255,190,45));
+            canvas.drawRoundRect(lx-8,ly-12,lx+8,ly+13,5,5,p);
+            p.setColor(Color.rgb(255,245,180));
+            canvas.drawCircle(lx,ly,5,p);
+        }
+
+        void button(float x,float y,float w,float h,String s,String sub) {
+            p.setColor(Color.argb(215,20,95,105));
+            canvas.drawRoundRect(x,y,x+w,y+h,18,18,p);
+            p.setColor(Color.rgb(255,190,60)); p.setStrokeWidth(3);
+            p.setStyle(Paint.Style.STROKE);
+            canvas.drawRoundRect(x,y,x+w,y+h,18,18,p);
+            p.setStyle(Paint.Style.FILL);
+            text(s,x+w/2,y+(sub.isEmpty()?42:34),29,Color.WHITE,Paint.Align.CENTER);
+            if (!sub.isEmpty()) text(sub,x+w/2,y+56,17,Color.rgb(210,245,245),Paint.Align.CENTER);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            canvas = c; update();
+            scale = Math.min(getWidth()/960f, getHeight()/540f);
+            ox = (getWidth() - 960*scale)/2; oy = (getHeight() - 540*scale)/2;
+            c.drawColor(Color.BLACK);
+            c.save(); c.translate(ox,oy); c.scale(scale,scale);
+            drawBackground();
+
+            if (state == 0) {
+                palm(150,470,1.35f,Color.rgb(25,135,70));
+                palm(810,470,1.15f,Color.rgb(25,135,70));
+                text("حارس الواحة",480,92,58,Color.WHITE,Paint.Align.CENTER);
+                text("اجمع القطرات، اقفز مرتين، وأعد الحياة إلى الماء",
+                        480,132,22,Color.rgb(20,80,90),Paint.Align.CENTER);
+                for (int i = 0; i < 4; i++)
+                    button(275,158+i*76,410,60,modes[i],descs[i]);
+            } else {
+                c.save();
+                float sh = shake > 0 ? (float)(Math.random()*shake-shake/2f) : 0;
+                c.translate(-cam+sh,0); drawWorld(); c.restore();
+
+                p.setColor(Color.argb(150,0,0,0));
+                canvas.drawRoundRect(14,12,470,62,16,16,p);
+                String hud = "❤ " + lives + "   💧 " + got + "/" + drops.size()
+                        + "   ⭐ " + score;
+                if (mode == 1) hud += "   ⏱ " + Math.max(0,timeLeft/60);
+                if (mode == 2) hud = "❤ " + lives + "   المسافة " + (int)(px/50)
+                        + "م   ⭐ " + score;
+                text(hud,28,47,25,Color.WHITE,Paint.Align.LEFT);
+                if (!msg.isEmpty())
+                    text(msg,480,92,25,Color.rgb(160,30,30),Paint.Align.CENTER);
+
+                p.setColor(Color.argb(105,0,0,0));
+                canvas.drawCircle(72,462,48,p); canvas.drawCircle(192,462,48,p);
+                canvas.drawCircle(872,452,58,p);
+                text("◀",72,477,42,Color.WHITE,Paint.Align.CENTER);
+                text("▶",192,477,42,Color.WHITE,Paint.Align.CENTER);
+                text("⬆",872,470,48,Color.WHITE,Paint.Align.CENTER);
+
+                if (state == 2) {
+                    p.setColor(Color.argb(175,0,0,0));
+                    canvas.drawRect(0,0,960,540,p);
+                    text(endTitle,480,190,50,Color.WHITE,Paint.Align.CENTER);
+                    text("النقاط: " + score + "    القطرات: " + got,
+                            480,250,30,Color.rgb(255,220,120),Paint.Align.CENTER);
+                    button(300,330,360,60,"العب مجددًا","");
+                    button(300,405,360,60,"القائمة الرئيسية","");
+                }
+            }
+            c.restore();
+            invalidate();
         }
     }
 }
