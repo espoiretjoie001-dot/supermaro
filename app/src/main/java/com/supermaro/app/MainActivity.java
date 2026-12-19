@@ -159,6 +159,12 @@ int world = 0;
             tick++;
             if (inv > 0) inv--;
             if (shake > 0) shake--;
+            if (state == 3) {
+    float t = (System.currentTimeMillis() - heliStart) / 1000f;
+    if (t > 2.2f && t < 4.2f) py -= 3;
+    if (t >= 5f) state = 2;
+    return;
+            }
             if (state != 1) return;
 
             if (mode == 1 && --timeLeft <= 0) {
