@@ -406,6 +406,30 @@ getContext().getSharedPreferences("save", 0).edit()
             p.setColor(Color.BLACK);
             canvas.drawCircle(x+(d>0?59:1),y+13,3,p);
         }
+        void drawHeli() {
+            float t = (System.currentTimeMillis() - heliStart) / 1000f;
+            float tx = px - cam + 24;
+            float hx = t < 2 ? 1080 + (tx - 1080) * (t / 2) : tx;
+            float hy = 95 + (float) Math.sin(t * 6) * 4;
+            p.setStyle(Paint.Style.STROKE);
+            if (t > 1.4f) {
+                p.setColor(Color.rgb(50, 50, 50)); p.setStrokeWidth(3);
+                canvas.drawLine(hx, hy + 24, tx, py + 8, p);
+            }
+            p.setColor(Color.rgb(46, 125, 50)); p.setStrokeWidth(10);
+            canvas.drawLine(hx + 35, hy - 5, hx + 85, hy - 18, p);
+            p.setStyle(Paint.Style.FILL);
+            canvas.drawOval(hx - 42, hy - 22, hx + 42, hy + 24, p);
+            p.setColor(Color.rgb(179, 229, 252));
+            canvas.drawOval(hx - 38, hy - 16, hx - 5, hy + 12, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setColor(Color.rgb(34, 34, 34)); p.setStrokeWidth(4);
+            float r = (System.currentTimeMillis() / 40) % 2 == 0 ? 58 : 30;
+            canvas.drawLine(hx - r, hy - 30, hx + r, hy - 30, p);
+            canvas.drawLine(hx, hy - 30, hx, hy - 20, p);
+            canvas.drawLine(hx - 30, hy + 34, hx + 30, hy + 34, p);
+            p.setStyle(Paint.Style.FILL);
+        }
 
         void drawHero() {
             if (inv > 0 && tick % 8 < 4) return;
