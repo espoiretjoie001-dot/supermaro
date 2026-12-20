@@ -1,239 +1,168 @@
 package com.supermaro.app;
-import android.app.Activity;
-import android.content.Context;
-import android.graphics.*;
-import android.media.MediaPlayer;
-import android.os.Bundle;
-import android.view.*;
-
-public class MainActivity extends Activity {
-    protected void onCreate(Bundle b){super.onCreate(b);setContentView(new GameView(this));}
-
-    class GameView extends View {
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); Canvas g;
-        int st=0,tk=0,lv=3,sc=0,col=0,inv=0,msgT=0;
-        float px=80,py=396,vy=0,cam=1700,fill=0,camP=0,vs=1,ox,oy;
-        boolean L,R,J,gr,fr=true,wv;
-        String msg="",end=""; long hs,ps;
-        MediaPlayer mp;
-        float[][] pf={{300,380,150},{560,320,140},{820,380,160},{1120,310,150},
-            {1400,370,170},{1700,300,150},{1980,370,160},{2260,310,150},{2500,380,140}};
-        float[][] dr={{180,420},{360,335},{620,275},{700,420},{890,335},{1030,420},
-            {1180,265},{1470,325},{1600,420},{1760,255},{2050,325},{2560,335}};
-        boolean[] tkd=new boolean[dr.length];
-        float[][] en={{950,1,880,1080},{1850,1,1780,1960},{2380,1,2320,2480}};
-        float[] qx=new float[240],qy=new float[240],qvx=new float[240],qvy=new float[240];
-        int[] ql=new int[240]; int qn=0;
-
-        GameView(Context c){super(c);
-         mp=MediaPlayer.create(c,com.supermaro.app.R.raw.desert);
-            if(mp!=null){mp.setLooping(true);mp.setVolume(.6f,.6f);mp.start();}
-        }
-        void start(){px=80;py=396;vy=0;lv=3;sc=0;col=0;fill=0;camP=0;wv=false;
-            cam=1700;st=4;for(int i=0;i<tkd.length;i++)tkd[i]=false;
-            en[0][0]=950;en[1][0]=1850;en[2][0]=2380;}
-        void splash(float x,float y){for(int i=0;i<22;i++){int k=qn;qn=(qn+1)%240;
-            qx[k]=x;qy[k]=y;qvx[k]=(float)(Math.random()*7-3.5);
-            qvy[k]=(float)(-Math.random()*6-1);ql[k]=34;}}
-        void say(String s){msg=s;msgT=tk+220;}
-
-        void upd(){tk++;
-            for(int i=0;i<240;i++)if(ql[i]>0){ql[i]--;qx[i]+=qvx[i];qy[i]+=qvy[i];qvy[i]+=.35f;}
-            if(mp!=null&&tk%30==0){float v=st==3?.25f:(cam>1900||st==5)?.4f:.6f;
-                mp.setVolume(v,v);}
-            if(inv>0)inv--;
-            if(st==4){cam-=9;if(cam<=0){cam=0;st=1;say("اجمع القطرات واملأ الواحة");}}
-            if(st==1){
-                if(L){px-=7;fr=false;} if(R){px+=7;fr=true;}
-                px=Math.max(20,Math.min(2860,px));
-                if(J&&gr){vy=-16;gr=false;}
-                vy+=.7f;py+=vy;gr=false;
-                if(py>=396){py=396;vy=0;gr=true;}
-                for(float[] a:pf)if(px+30>a[0]&&px<a[0]+a[2]&&vy>=0
-                    &&py+64>=a[1]&&py+64<=a[1]+26){py=a[1]-64;vy=0;gr=true;}
-                for(int i=0;i<dr.length;i++)if(!tkd[i]
-                    &&Math.abs(px+15-dr[i][0])<42&&Math.abs(py+32-dr[i][1])<52){
-                    tkd[i]=true;col++;sc+=100;splash(dr[i][0],dr[i][1]);
-                    say("قطرة! "+col+" / "+dr.length);}
-                for(float[] e:en){e[0]+=e[1]*2.2f;
-                    if(e[0]<e[2]||e[0]>e[3])e[1]=-e[1];
-                    if(inv==0&&Math.abs(px-e[0])<48&&py>350){
-                        lv--;inv=110;vy=-10;splash(px+15,py+30);
-                        if(lv<=0){st=5;end="انتهت الرحلة";}else say("لسعك عقرب!");}}
-                float tg=Math.max(0,Math.min(2240,px-320));cam+=(tg-cam)*.14f;
-                if(px>2820){if(col>=6){st=2;ps=System.currentTimeMillis();px=2820;fr=true;}
-                    else{px=2820;say("اجمع 6 قطرات على الأقل");}}
-            }
-            if(st==2){float t=(System.currentTimeMillis()-ps)/5000f;
-                fill=Math.min(1,t)*(0.35f+0.65f*col/dr.length);
-                camP=Math.min(1,t);cam+=(2240-cam)*.08f;
-                if(tk%5==0)splash(2920,448);
-                if(t>=1){st=3;hs=System.currentTimeMillis();}}
-            if(st==3){camP=1;float t=(System.currentTimeMillis()-hs)/6000f;
-                if(t>=1){st=5;end=col>=dr.length?"عادت الحياة إلى الواحة!":"وصل الماء إلى الجمال";}}
-                  }
-                void txt(String s,float x,float y,float z,int c){p.setColor(c);p.setTextSize(z);
-            p.setTextAlign(Paint.Align.CENTER);p.setFakeBoldText(true);g.drawText(s,x,y,p);}
-        void dune(float base,float amp,float par,int c){Path d=new Path();d.moveTo(0,540);
-            for(int x=0;x<=960;x+=40)d.lineTo(x,base+(float)Math.sin((x+cam*par)*.008f)*amp
-                +(float)Math.sin((x+cam*par)*.021f)*amp*.4f);
-            d.lineTo(960,540);d.close();p.setColor(c);g.drawPath(d,p);}
-        void bg(){p.setShader(new LinearGradient(0,0,0,540,
-                new int[]{Color.rgb(70,130,200),Color.rgb(250,200,130),Color.rgb(255,160,90)},
-                null,Shader.TileMode.CLAMP));
-            g.drawRect(0,0,960,540,p);p.setShader(null);
-            float sx=780-cam*.05f;
-            for(int i=5;i>0;i--){p.setColor(Color.argb(28,255,220,150));
-                g.drawCircle(sx,105,34+i*22,p);}
-            p.setColor(Color.rgb(255,236,180));g.drawCircle(sx,105,34,p);
-            p.setColor(Color.argb(200,255,255,255));
-            for(int i=0;i<4;i++){float cx=((i*340+tk*.3f-cam*.12f)%1100+1100)%1100-70,cy=55+i*34;
-                g.drawOval(cx,cy,cx+130,cy+30,p);g.drawOval(cx+30,cy-16,cx+100,cy+22,p);}
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(Color.rgb(60,50,60));
-            for(int i=0;i<5;i++){float bx=((i*210-tk*1.2f)%1050+1050)%1050,
-                by=80+i*22+(float)Math.sin(tk*.1f+i)*5,f=(float)Math.sin(tk*.35f+i*2)*7;
-                g.drawLine(bx-13,by+f,bx,by,p);g.drawLine(bx,by,bx+13,by+f,p);}
-            p.setStyle(Paint.Style.FILL);
-            dune(360,34,.15f,Color.rgb(232,184,120));
-            dune(410,28,.35f,Color.rgb(222,164,96));
-            dune(462,20,.6f,Color.rgb(210,146,76));}
-        void dust(){boolean gust=(tk%900)>650&&(tk%900)<850;
-            p.setStyle(Paint.Style.STROKE);int n=gust?90:26;
-            for(int i=0;i<n;i++){float sp=gust?17:5,
-                x=((i*137-tk*sp)%1020+1020)%1020-30,
-                y=60+(i*53)%430+(float)Math.sin(tk*.2f+i)*6;
-                p.setColor(Color.argb(gust?150:70,240,210,160));
-                p.setStrokeWidth(gust?3:2);g.drawLine(x,y,x+(gust?52:24),y-4,p);}
-            p.setStyle(Paint.Style.FILL);
-            if(gust){p.setColor(Color.argb(46,235,195,135));g.drawRect(0,0,960,540,p);}}
-        void hero(){if(inv>0&&tk%6<3)return;float w=(L||R)&&gr?(float)Math.sin(tk*.55f)*5:0;
-            g.save();g.translate(px+15,py);if(!fr)g.scale(-1,1);
-            p.setColor(Color.rgb(120,80,45));g.drawOval(-13,58+w*.4f,1,66+w*.4f,p);
-            g.drawOval(4,58-w*.4f,18,66-w*.4f,p);
-            Path r=new Path();r.moveTo(-14,64);r.lineTo(-9,24);r.lineTo(11,24);r.lineTo(17,64);r.close();
-            p.setColor(Color.rgb(245,240,225));g.drawPath(r,p);
-            p.setColor(Color.rgb(180,40,40));g.drawRect(-10,40,14,47,p);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(8);p.setColor(Color.rgb(205,150,105));
-            g.drawLine(8,30,22,44+w,p);p.setStyle(Paint.Style.FILL);
-            p.setColor(Color.rgb(160,95,50));g.drawOval(16,40+w,34,60+w,p);
-            p.setColor(Color.rgb(205,150,105));g.drawCircle(2,14,12,p);
-            p.setColor(Color.WHITE);g.drawOval(-12,-2,16,12,p);
-            p.setColor(Color.rgb(40,40,40));g.drawOval(-12,4,16,9,p);
-            p.setColor(Color.BLACK);g.drawCircle(8,14,2,p);g.restore();}
-        void scorp(float x,float d){g.save();g.translate(x+30,446);g.scale(d,1);
-            float w=(float)Math.sin(tk*.5f+x)*3;
-            p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(90,50,20));p.setStrokeWidth(4);
-            for(int i=0;i<3;i++){float lx=-14+i*14;
-                g.drawLine(lx,8,lx-9,20+(i%2)*w,p);g.drawLine(lx,8,lx+10,20-(i%2)*w,p);}
-            p.setStyle(Paint.Style.FILL);
-            for(int i=0;i<4;i++){p.setColor(Color.rgb(150-i*14,92-i*9,38));
-                g.drawOval(-34+i*13,-8+i,-4+i*13,13,p);}
-            p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(120,70,30));p.setStrokeWidth(7);
-            Path t=new Path();t.moveTo(-30,-4);t.quadTo(-52,-28,-38,-42+w);g.drawPath(t,p);
-            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(60,30,10));
-            g.drawCircle(-38,-44+w,7,p);
-            p.setColor(Color.rgb(160,100,42));
-            g.drawOval(16,-2,42,14,p);g.drawOval(28,-14,46,2,p);
-            p.setColor(Color.BLACK);g.drawCircle(20,-4,3,p);g.restore();}
-        void camel(float x,float s,boolean drink){g.save();g.translate(x,398);g.scale(s,s);
-            p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(150,105,60));p.setStrokeWidth(9);
-            g.drawLine(-38,18,-40,62,p);g.drawLine(-22,20,-20,62,p);
-            g.drawLine(30,18,34,62,p);g.drawLine(44,16,42,62,p);
-            p.setStrokeWidth(6);g.drawLine(-58,-4,-66,28,p);
-            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(196,144,84));
-            g.drawOval(-62,-26,58,26,p);g.drawOval(-24,-52,26,-14,p);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(17);p.setColor(Color.rgb(196,144,84));
-            float hy=drink?34:-38;g.drawLine(48,-14,78,hy,p);
-            p.setStyle(Paint.Style.FILL);g.drawOval(70,hy-9,104,hy+9,p);
-            p.setColor(Color.rgb(170,45,45));g.drawRect(-20,-48,22,-24,p);
-            p.setColor(Color.rgb(240,200,90));g.drawRect(-20,-32,22,-27,p);
-            p.setColor(Color.BLACK);g.drawCircle(88,hy-3,3,p);g.restore();}
-        void palm(float x,float s){g.save();g.translate(x,462);g.scale(s,s);
-            p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(130,90,55));p.setStrokeWidth(11);
-            Path t=new Path();t.moveTo(0,0);t.quadTo(14,-70,34,-128);g.drawPath(t,p);
-            p.setColor(Color.rgb(45,140,70));p.setStrokeWidth(7);
-            for(int i=0;i<7;i++){float a=(float)(Math.PI*(.08+i*.14f));
-                g.drawLine(34,-128,34+(float)Math.cos(a)*76,-128-(float)Math.sin(a)*44,p);}
-            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(230,150,40));
-            g.drawCircle(26,-118,7,p);g.drawCircle(42,-114,7,p);g.restore();}
-        void oasis(){p.setColor(Color.rgb(190,150,100));g.drawOval(2780,430,3060,492,p);
-            p.setColor(Color.rgb(215,180,125));g.drawOval(2805,438,3035,484,p);
-            if(fill<.5f){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);
-                p.setColor(Color.rgb(140,105,70));
-                g.drawLine(2860,458,2920,466,p);g.drawLine(2920,466,2985,456,p);
-                g.drawLine(2895,474,2950,470,p);p.setStyle(Paint.Style.FILL);}
-            if(fill>0){g.save();g.clipRect(2805,484-46*fill,3035,484);
-                p.setColor(Color.rgb(40,150,220));g.drawOval(2805,438,3035,484,p);
-                p.setColor(Color.argb(120,255,255,255));
-                g.drawOval(2850+(tk%40),452,2960+(tk%40),462,p);g.restore();}
-            palm(2760,1);palm(3075,.85f);}
-        void heli(){float t=Math.min(1,(System.currentTimeMillis()-hs)/3500f);
-            float x=3450-420*t,y=90+150*t+(float)Math.sin(tk*.2f)*4;
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);p.setColor(Color.rgb(50,50,55));
-            float r=(tk%2==0)?95:55;g.drawLine(x-r,y-38,x+r,y-38,p);
-            g.drawLine(x,y-38,x,y-20,p);g.drawLine(x-42,y+34,x+42,y+34,p);
-            p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(70,110,90));
-            g.drawOval(x-58,y-24,x+58,y+30,p);
-            p.setColor(Color.rgb(60,95,80));g.drawRect(x+48,y-8,x+118,y+4,p);
-            p.setColor(Color.rgb(170,220,240));g.drawOval(x-46,y-16,x-4,y+16,p);
-            p.setColor(Color.rgb(205,150,105));g.drawCircle(x-25,y-2,9,p);
-            p.setColor(Color.WHITE);g.drawOval(x-35,y-14,x-15,y-4,p);}
-        protected void onDraw(Canvas c){g=c;upd();
-            vs=Math.min(getWidth()/960f,getHeight()/540f);
-            ox=(getWidth()-960*vs)/2;oy=(getHeight()-540*vs)/2;
-            g.save();g.translate(ox,oy);g.scale(vs,vs);
-            bg();g.save();g.translate(-cam,0);
-            p.setColor(Color.rgb(205,150,80));g.drawRect(cam,460,960,80,p);
-            for(float[] a:pf){p.setColor(Color.rgb(160,115,70));
-                g.drawRoundRect(a[0],a[1],a[0]+a[2],a[1]+20,9,9,p);
-                p.setColor(Color.rgb(190,145,90));g.drawRect(a[0],a[1],a[0]+a[2],a[1]+7,p);}
-            for(int i=0;i<dr.length;i++)if(!tkd[i]){
-                float bob=(float)Math.sin(tk*.12f+i)*5;
-                p.setColor(Color.argb(70,120,200,255));g.drawCircle(dr[i][0],dr[i][1]+bob,22,p);
-                p.setColor(Color.rgb(50,160,240));
-                Path d=new Path();d.moveTo(dr[i][0],dr[i][1]-20+bob);
-                d.quadTo(dr[i][0]+15,dr[i][1]+4+bob,dr[i][0],dr[i][1]+15+bob);
-                d.quadTo(dr[i][0]-15,dr[i][1]+4+bob,dr[i][0],dr[i][1]-20+bob);g.drawPath(d,p);
-                p.setColor(Color.WHITE);g.drawCircle(dr[i][0]-5,dr[i][1]+4+bob,4,p);}
-            oasis();
-            float cx=3380-330*camP;camel(cx,1,camP>.7f);camel(cx+105,.82f,camP>.7f);
-            for(float[] e:en)scorp(e[0],e[1]);
-            if(st==2){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(9);
-                p.setColor(Color.rgb(70,180,250));
-                g.drawLine(px+42,py+48,2920,450,p);p.setStyle(Paint.Style.FILL);}
-            if(st!=3)hero();if(st==3)heli();
-            p.setColor(Color.rgb(90,190,255));
-            for(int i=0;i<240;i++)if(ql[i]>0)g.drawCircle(qx[i],qy[i],4,p);
-            g.restore();dust();
-            for(int i=0;i<lv;i++){p.setColor(Color.rgb(220,50,60));
-                g.drawCircle(36+i*34,36,13,p);}
-            txt("💧 "+col+" / "+dr.length,480,42,30,Color.WHITE);
-            if(tk<msgT)txt(msg,480,86,28,Color.WHITE);
-            if(st==1){p.setColor(Color.argb(90,0,0,0));
-                g.drawCircle(75,465,52,p);g.drawCircle(215,465,52,p);g.drawCircle(885,465,56,p);
-                txt("◀",75,482,44,Color.WHITE);txt("▶",215,482,44,Color.WHITE);
-                txt("▲",885,482,44,Color.WHITE);}
-            if(st==0){p.setColor(Color.argb(120,0,0,0));g.drawRect(0,0,960,540,p);
-                txt("ماء الواحة",480,190,72,Color.WHITE);
-                txt("اجمع القطرات، تجنب العقارب، وأعد الماء إلى الجمال",480,255,28,Color.WHITE);
-                p.setColor(Color.rgb(40,150,90));g.drawRoundRect(360,310,600,385,24,24,p);
-                txt("ابدأ",480,362,42,Color.WHITE);}
-            if(st==5){p.setColor(Color.argb(120,0,0,0));g.drawRect(0,0,960,540,p);
-                txt(end,480,210,52,Color.WHITE);
-                txt("النقاط: "+sc,480,275,32,Color.WHITE);
-                p.setColor(Color.rgb(40,150,90));g.drawRoundRect(350,320,610,395,24,24,p);
-                txt("العب مجددًا",480,372,38,Color.WHITE);}
-            g.restore();postInvalidateDelayed(16);}
-        public boolean onTouchEvent(MotionEvent e){
-            if(e.getActionMasked()==MotionEvent.ACTION_DOWN&&(st==0||st==5)){start();return true;}
-            L=R=J=false;
-            int a=e.getActionMasked();
-            if(a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_CANCEL)
-                for(int i=0;i<e.getPointerCount();i++){
-                    float x=(e.getX(i)-ox)/vs,y=(e.getY(i)-oy)/vs;
-                    if(y>400&&x<145)L=true;
-                    else if(y>400&&x<290)R=true;
-                    else if(y>400&&x>800)J=true;}
-            return true;}
-    }
-}
+import android.app.Activity;import android.content.Context;
+import android.graphics.*;import android.os.Bundle;
+import android.view.*;import java.util.ArrayList;
+public class MainActivity extends Activity{
+protected void onCreate(Bundle b){super.onCreate(b);setContentView(new G(this));}
+static class G extends View{
+Paint p=new Paint(1);Canvas g;float vs,ox,oy,px=80,py=396,vy,cam,pour,camP;
+int state,hp=3,col,inv,msgT;long tk;boolean gr=true,faceR=true,L,R,J,jq;
+String msg="";boolean[]got=new boolean[12];
+float[][]pl={{420,370,150},{700,310,140},{980,360,160},{1300,300,150},{1580,360,140},{1860,310,160},{2160,360,150},{2440,300,140},{2720,360,160}};
+float[][]dr={{480,320},{760,260},{1040,310},{1360,250},{1640,310},{1920,260},{2220,310},{2500,250},{2780,310},{1150,410},{2050,410},{2950,410}};
+float[][]sc={{600,1,540,900},{1200,-1,1080,1500},{1750,1,1650,2050},{2350,-1,2250,2650},{2900,1,2820,3050}};
+ArrayList<float[]>pt=new ArrayList<>();
+G(Context c){super(c);postDelayed(new Runnable(){public void run(){upd();invalidate();postDelayed(this,16);}},16);}
+void reset(){px=80;py=396;vy=0;cam=0;hp=3;col=0;inv=0;pour=0;camP=0;msg="";for(int i=0;i<12;i++)got[i]=false;pt.clear();}
+void upd(){tk++;if(msgT>0)msgT--;if(inv>0)inv--;
+for(int i=pt.size()-1;i>=0;i--){float[]a=pt.get(i);a[0]+=a[2];a[1]+=a[3];a[3]+=.25f;if(--a[4]<=0)pt.remove(i);}
+if(state==2){pour+=.008f;float t=Math.min(1,Math.max(0,(pour-.35f)/.5f));camP=t*t*(3-2*t);
+if(pour>.15f&&pour<.8f)pt.add(new float[]{px+46,py+34,2.5f,-1,26});return;}
+if(state!=1)return;
+if(L){px-=4.2f;faceR=false;}if(R){px+=4.2f;faceR=true;}
+if((L||R)&&gr&&tk%6==0)pt.add(new float[]{px+15,py+62,faceR?-1:1,-.6f,18});
+px=Math.max(20,Math.min(3120,px));
+if((J||jq)&&gr){vy=-16;gr=false;jq=false;}
+vy+=.7f;py+=vy;gr=false;
+if(py>=396){py=396;vy=0;gr=true;}
+for(float[]a:pl)if(vy>=0&&px+26>a[0]&&px+4<a[0]+a[2]&&py+64>=a[1]&&py+64<=a[1]+26){py=a[1]-64;vy=0;gr=true;}
+cam=Math.max(0,Math.min(2640,px-300));
+for(int i=0;i<12;i++)if(!got[i]&&Math.abs(px+15-dr[i][0])<42&&Math.abs(py+30-dr[i][1])<52){
+got[i]=true;col++;msg="Drop! "+col+" of 12";msgT=90;
+for(int k=0;k<12;k++)pt.add(new float[]{dr[i][0],dr[i][1],(float)(Math.random()*6-3),(float)(Math.random()*-4),30});}
+for(float[]e:sc){e[0]+=e[1]*1.6f;if(e[0]<e[2]||e[0]>e[3])e[1]=-e[1];
+if(inv==0&&Math.abs(px+15-(e[0]+30))<44&&py+64>428){hp--;inv=90;vy=-9;px+=(px<e[0]?-46:46);
+msg="A scorpion stung you!";msgT=100;if(hp<=0)state=3;}}
+if(px>3060){if(col>=6){state=2;px=3060;faceR=true;}
+else{px=3060;msg="Collect at least 6 drops";msgT=60;}}}
+protected void onDraw(Canvas cv){g=cv;
+vs=Math.min(getWidth()/960f,getHeight()/540f);
+ox=(getWidth()-960*vs)/2;oy=(getHeight()-540*vs)/2;
+p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(20,16,34));
+g.drawRect(0,0,getWidth(),getHeight(),p);
+g.save();g.translate(ox,oy);g.scale(vs,vs);
+bg();g.save();g.translate(-cam,0);world();g.restore();hud();g.restore();}
+void bg(){p.setShader(new LinearGradient(0,0,0,470,new int[]{Color.rgb(58,48,110),Color.rgb(196,96,84),Color.rgb(250,178,96)},null,Shader.TileMode.CLAMP));
+g.drawRect(0,0,960,470,p);p.setShader(null);
+p.setColor(Color.argb(70,255,220,150));g.drawCircle(760,150,86,p);
+p.setColor(Color.rgb(255,226,160));g.drawCircle(760,150,48,p);
+dune(cam*.15f,392,Color.rgb(214,140,92));dune(cam*.35f+300,428,Color.rgb(196,118,72));}
+void dune(float o,float y,int c){p.setColor(c);Path a=new Path();a.moveTo(0,540);
+for(int x=0;x<=960;x+=60)a.lineTo(x,y+(float)Math.sin((x+o)*.008f)*34);
+a.lineTo(960,540);a.close();g.drawPath(a,p);}
+void shadow(float x,float y,float w){p.setColor(Color.argb(70,0,0,0));g.drawOval(x-w,y,x+w,y+12,p);}
+void world(){p.setColor(Color.rgb(232,178,108));g.drawRect(0,460,3600,540,p);
+p.setColor(Color.rgb(244,200,132));g.drawRect(0,460,3600,12,p);
+p.setColor(Color.rgb(206,150,88));
+for(int x=30;x<3600;x+=90){g.drawOval(x,492+(x%3)*12,x+34,500+(x%3)*12,p);g.drawCircle(x+55,516,4,p);}
+for(float[]a:pl){shadow(a[0]+a[2]/2,462,a[2]/2);
+p.setColor(Color.rgb(150,96,58));g.drawRoundRect(a[0],a[1],a[0]+a[2],a[1]+20,9,9,p);
+p.setColor(Color.rgb(196,140,84));g.drawRoundRect(a[0],a[1],a[0]+a[2],a[1]+9,9,9,p);}
+oasis();
+for(int i=0;i<12;i++)if(!got[i]){float bob=(float)Math.sin(tk*.08f+i)*7;
+p.setColor(Color.argb(66,120,210,255));g.drawCircle(dr[i][0],dr[i][1]+bob,20+(float)Math.sin(tk*.15f+i)*6,p);
+p.setColor(Color.rgb(90,190,255));Path d=new Path();d.moveTo(dr[i][0],dr[i][1]+bob-20);
+d.quadTo(dr[i][0]+15,dr[i][1]+bob+6,dr[i][0],dr[i][1]+bob+16);
+d.quadTo(dr[i][0]-15,dr[i][1]+bob+6,dr[i][0],dr[i][1]+bob-20);g.drawPath(d,p);
+p.setColor(Color.argb(210,255,255,255));g.drawCircle(dr[i][0]-5,dr[i][1]+bob+3,4,p);}
+for(float[]e:sc){shadow(e[0]+30,460,42);scorpion(e);}
+shadow(px+15,460,30);if(inv%10<6)hero();
+for(float[]a:pt){p.setColor(Color.argb(200,150,220,255));g.drawCircle(a[0],a[1],4,p);}
+if(state==2){float o=(1-camP)*520;camel(3310+o,392,camP>=1);camel(3450+o,398,camP>=1);}}
+void oasis(){palm(3140);palm(3520);
+p.setColor(Color.rgb(190,132,76));g.drawOval(3160,452,3560,528,p);
+float f=state==2?Math.min(1,pour/.7f):0,w=(120+300*f)*col/12f;
+if(w>4){p.setColor(Color.rgb(46,160,220));g.drawOval(3360-w/2,466,3360+w/2,516,p);
+p.setColor(Color.argb(150,200,240,255));
+for(int i=0;i<4;i++)g.drawOval(3360-w/3+i*36,478+(i%2)*14,3360-w/3+i*36+52,486+(i%2)*14,p);}}
+void palm(float x){p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+p.setColor(Color.rgb(120,80,45));p.setStrokeWidth(13);
+Path t=new Path();t.moveTo(x,466);t.quadTo(x+8,400,x+26,348);g.drawPath(t,p);
+p.setColor(Color.rgb(46,140,80));p.setStrokeWidth(8);
+for(int i=0;i<6;i++){float a=-2.7f+i*.55f;Path f=new Path();f.moveTo(x+26,348);
+f.quadTo(x+26+(float)Math.cos(a)*55,348+(float)Math.sin(a)*42-16,x+26+(float)Math.cos(a)*92,348+(float)Math.sin(a)*42+26);g.drawPath(f,p);}
+p.setStyle(Paint.Style.FILL);}
+void hero(){float sw=(L||R)&&gr?(float)Math.sin(tk*.45f)*13:0,dir=faceR?1:-1;
+g.save();g.translate(px+15,py);
+p.setColor(Color.rgb(170,40,50));Path c=new Path();c.moveTo(-dir*4,16);
+c.quadTo(-dir*30,34+sw*.4f,-dir*24,58);c.lineTo(-dir*2,54);c.close();g.drawPath(c,p);
+p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+p.setColor(Color.rgb(70,50,90));p.setStrokeWidth(10);
+if(gr){g.drawLine(-4,42,-6+sw,62,p);g.drawLine(6,42,8-sw,62,p);}
+else{g.drawLine(-4,42,-12,56,p);g.drawLine(6,42,16,52,p);}
+p.setColor(Color.rgb(240,200,150));p.setStrokeWidth(9);
+g.drawLine(dir*8,24,dir*24,34-sw*.5f,p);
+p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(245,240,225));
+g.drawRoundRect(-13,14,15,46,8,8,p);
+p.setColor(Color.rgb(200,60,50));g.drawRect(-13,36,15,44,p);
+p.setColor(Color.rgb(240,200,150));g.drawCircle(dir*3,4,13,p);
+p.setColor(Color.WHITE);g.drawArc(-12,-12,16,8,180,180,true,p);
+g.drawRect(-12,-4,28,5,p);
+p.setColor(Color.BLACK);g.drawCircle(dir*9,4,2.5f,p);
+p.setColor(Color.rgb(150,90,40));g.drawRoundRect(-dir*24-8,22,-dir*24+8,44,6,6,p);
+g.restore();}
+void scorpion(float[]e){g.save();g.translate(e[0]+30,446);g.scale(e[1],1);
+p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+p.setColor(Color.rgb(90,40,30));p.setStrokeWidth(6);
+for(int i=0;i<3;i++){float s=(float)Math.sin(tk*.5f+i)*5;
+g.drawLine(-14+i*14,6,-22+i*14+s,16,p);g.drawLine(-14+i*14,6,-6+i*14-s,16,p);}
+p.setStrokeWidth(9);Path t=new Path();t.moveTo(-30,-4);
+t.quadTo(-52,-26,-34,-40);g.drawPath(t,p);
+p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(160,60,40));
+g.drawOval(-36,-16,34,12,p);g.drawCircle(-34,-42,9,p);
+p.setColor(Color.rgb(120,40,30));g.drawOval(24,-10,52,8,p);
+g.drawOval(30,2,54,16,p);
+p.setColor(Color.BLACK);g.drawCircle(28,-6,3,p);g.restore();}
+void camel(float x,float y,boolean drink){
+float sw=drink?0:(float)Math.sin(tk*.35f)*10;
+float bob=drink?0:Math.abs((float)Math.sin(tk*.35f))*4;
+g.save();g.translate(x,y-bob);shadow(0,58+bob,58);
+p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+p.setColor(Color.rgb(150,105,60));p.setStrokeWidth(10);
+g.drawLine(-36,16,-38+sw,58,p);g.drawLine(-20,18,-18-sw,58,p);
+g.drawLine(30,16,32-sw,58,p);g.drawLine(44,14,42+sw,58,p);
+p.setStrokeWidth(7);g.drawLine(56,-8,66,24,p);
+p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(196,144,84));
+g.drawOval(-58,-24,58,24,p);g.drawOval(-24,-46,24,-12,p);
+p.setColor(Color.rgb(170,40,50));g.drawRect(-22,-34,22,-14,p);
+p.setColor(Color.rgb(240,200,90));g.drawRect(-22,-20,22,-14,p);
+p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(196,144,84));p.setStrokeWidth(17);
+float hy=drink?34:-38;Path n=new Path();n.moveTo(-46,-12);
+n.quadTo(-72,-6,-78,hy);g.drawPath(n,p);
+p.setStyle(Paint.Style.FILL);g.drawOval(-96,hy-9,-66,hy+9,p);
+p.setColor(Color.rgb(120,80,45));g.drawCircle(-80,hy-12,6,p);
+p.setColor(Color.BLACK);g.drawCircle(-84,hy-2,3,p);g.restore();}
+void txt(String s,float x,float y,float sz,int c){p.setColor(c);p.setTextSize(sz);
+p.setTextAlign(Paint.Align.CENTER);p.setFakeBoldText(true);g.drawText(s,x,y,p);}
+void hud(){if(state==0){txt("THE OASIS KEEPER",480,190,54,Color.WHITE);
+txt("Collect the drops and fill the oasis",480,240,27,Color.rgb(255,236,200));
+txt("Tap to Start",480,330,34,Color.WHITE);return;}
+txt("Drops "+col+"/12",120,44,28,Color.WHITE);
+for(int i=0;i<hp;i++){p.setColor(Color.rgb(230,60,70));
+g.drawCircle(852+i*36,36,13,p);g.drawCircle(842+i*36,28,9,p);g.drawCircle(862+i*36,28,9,p);}
+if(msgT>0)txt(msg,480,92,30,Color.WHITE);
+if(state==1){btn(70,470,"<");btn(180,470,">");btn(880,462,"JUMP");}
+if(state==2&&pour>1.1f){txt("Life returned to the oasis!",480,150,42,Color.WHITE);
+txt("The camels can drink again",480,196,27,Color.rgb(255,236,200));
+txt("Tap to Play Again",480,262,30,Color.WHITE);}
+if(state==3){txt("The journey ended",480,220,46,Color.WHITE);
+txt("Tap to Play Again",480,290,30,Color.WHITE);}}
+void btn(float x,float y,String s){p.setColor(Color.argb(90,20,20,40));
+g.drawCircle(x,y,s.length()>1?52:46,p);
+p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(180,255,255,255));p.setStrokeWidth(3);
+g.drawCircle(x,y,s.length()>1?52:46,p);p.setStyle(Paint.Style.FILL);
+txt(s,x,y+10,s.length()>1?22:36,Color.WHITE);}
+public boolean onTouchEvent(MotionEvent e){int a=e.getActionMasked();
+if(a==MotionEvent.ACTION_DOWN){
+if(state==0){reset();state=1;return true;}
+if(state==3||(state==2&&pour>1.1f)){reset();state=1;return true;}}
+if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN){
+int i=e.getActionIndex();float x=(e.getX(i)-ox)/vs,y=(e.getY(i)-oy)/vs;
+if(y>400&&x>800)jq=true;}
+L=R=J=false;
+if(a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_CANCEL)
+for(int i=0;i<e.getPointerCount();i++){
+float x=(e.getX(i)-ox)/vs,y=(e.getY(i)-oy)/vs;
+if(y>400){if(x<125)L=true;else if(x<235)R=true;else if(x>800)J=true;}}
+return true;}
+}}
