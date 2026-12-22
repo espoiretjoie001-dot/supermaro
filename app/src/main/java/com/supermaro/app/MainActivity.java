@@ -1,168 +1,443 @@
 package com.supermaro.app;
-import android.app.Activity;import android.content.Context;
-import android.graphics.*;import android.os.Bundle;
-import android.view.*;import java.util.ArrayList;
-public class MainActivity extends Activity{
-protected void onCreate(Bundle b){super.onCreate(b);setContentView(new G(this));}
-static class G extends View{
-Paint p=new Paint(1);Canvas g;float vs,ox,oy,px=80,py=396,vy,cam,pour,camP;
-int state,hp=3,col,inv,msgT;long tk;boolean gr=true,faceR=true,L,R,J,jq;
-String msg="";boolean[]got=new boolean[12];
-float[][]pl={{420,370,150},{700,310,140},{980,360,160},{1300,300,150},{1580,360,140},{1860,310,160},{2160,360,150},{2440,300,140},{2720,360,160}};
-float[][]dr={{480,320},{760,260},{1040,310},{1360,250},{1640,310},{1920,260},{2220,310},{2500,250},{2780,310},{1150,410},{2050,410},{2950,410}};
-float[][]sc={{600,1,540,900},{1200,-1,1080,1500},{1750,1,1650,2050},{2350,-1,2250,2650},{2900,1,2820,3050}};
-ArrayList<float[]>pt=new ArrayList<>();
-G(Context c){super(c);postDelayed(new Runnable(){public void run(){upd();invalidate();postDelayed(this,16);}},16);}
-void reset(){px=80;py=396;vy=0;cam=0;hp=3;col=0;inv=0;pour=0;camP=0;msg="";for(int i=0;i<12;i++)got[i]=false;pt.clear();}
-void upd(){tk++;if(msgT>0)msgT--;if(inv>0)inv--;
-for(int i=pt.size()-1;i>=0;i--){float[]a=pt.get(i);a[0]+=a[2];a[1]+=a[3];a[3]+=.25f;if(--a[4]<=0)pt.remove(i);}
-if(state==2){pour+=.008f;float t=Math.min(1,Math.max(0,(pour-.35f)/.5f));camP=t*t*(3-2*t);
-if(pour>.15f&&pour<.8f)pt.add(new float[]{px+46,py+34,2.5f,-1,26});return;}
-if(state!=1)return;
-if(L){px-=4.2f;faceR=false;}if(R){px+=4.2f;faceR=true;}
-if((L||R)&&gr&&tk%6==0)pt.add(new float[]{px+15,py+62,faceR?-1:1,-.6f,18});
-px=Math.max(20,Math.min(3120,px));
-if((J||jq)&&gr){vy=-16;gr=false;jq=false;}
-vy+=.7f;py+=vy;gr=false;
-if(py>=396){py=396;vy=0;gr=true;}
-for(float[]a:pl)if(vy>=0&&px+26>a[0]&&px+4<a[0]+a[2]&&py+64>=a[1]&&py+64<=a[1]+26){py=a[1]-64;vy=0;gr=true;}
-cam=Math.max(0,Math.min(2640,px-300));
-for(int i=0;i<12;i++)if(!got[i]&&Math.abs(px+15-dr[i][0])<42&&Math.abs(py+30-dr[i][1])<52){
-got[i]=true;col++;msg="Drop! "+col+" of 12";msgT=90;
-for(int k=0;k<12;k++)pt.add(new float[]{dr[i][0],dr[i][1],(float)(Math.random()*6-3),(float)(Math.random()*-4),30});}
-for(float[]e:sc){e[0]+=e[1]*1.6f;if(e[0]<e[2]||e[0]>e[3])e[1]=-e[1];
-if(inv==0&&Math.abs(px+15-(e[0]+30))<44&&py+64>428){hp--;inv=90;vy=-9;px+=(px<e[0]?-46:46);
-msg="A scorpion stung you!";msgT=100;if(hp<=0)state=3;}}
-if(px>3060){if(col>=6){state=2;px=3060;faceR=true;}
-else{px=3060;msg="Collect at least 6 drops";msgT=60;}}}
-protected void onDraw(Canvas cv){g=cv;
-vs=Math.min(getWidth()/960f,getHeight()/540f);
-ox=(getWidth()-960*vs)/2;oy=(getHeight()-540*vs)/2;
-p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(20,16,34));
-g.drawRect(0,0,getWidth(),getHeight(),p);
-g.save();g.translate(ox,oy);g.scale(vs,vs);
-bg();g.save();g.translate(-cam,0);world();g.restore();hud();g.restore();}
-void bg(){p.setShader(new LinearGradient(0,0,0,470,new int[]{Color.rgb(58,48,110),Color.rgb(196,96,84),Color.rgb(250,178,96)},null,Shader.TileMode.CLAMP));
-g.drawRect(0,0,960,470,p);p.setShader(null);
-p.setColor(Color.argb(70,255,220,150));g.drawCircle(760,150,86,p);
-p.setColor(Color.rgb(255,226,160));g.drawCircle(760,150,48,p);
-dune(cam*.15f,392,Color.rgb(214,140,92));dune(cam*.35f+300,428,Color.rgb(196,118,72));}
-void dune(float o,float y,int c){p.setColor(c);Path a=new Path();a.moveTo(0,540);
-for(int x=0;x<=960;x+=60)a.lineTo(x,y+(float)Math.sin((x+o)*.008f)*34);
-a.lineTo(960,540);a.close();g.drawPath(a,p);}
-void shadow(float x,float y,float w){p.setColor(Color.argb(70,0,0,0));g.drawOval(x-w,y,x+w,y+12,p);}
-void world(){p.setColor(Color.rgb(232,178,108));g.drawRect(0,460,3600,540,p);
-p.setColor(Color.rgb(244,200,132));g.drawRect(0,460,3600,12,p);
-p.setColor(Color.rgb(206,150,88));
-for(int x=30;x<3600;x+=90){g.drawOval(x,492+(x%3)*12,x+34,500+(x%3)*12,p);g.drawCircle(x+55,516,4,p);}
-for(float[]a:pl){shadow(a[0]+a[2]/2,462,a[2]/2);
-p.setColor(Color.rgb(150,96,58));g.drawRoundRect(a[0],a[1],a[0]+a[2],a[1]+20,9,9,p);
-p.setColor(Color.rgb(196,140,84));g.drawRoundRect(a[0],a[1],a[0]+a[2],a[1]+9,9,9,p);}
-oasis();
-for(int i=0;i<12;i++)if(!got[i]){float bob=(float)Math.sin(tk*.08f+i)*7;
-p.setColor(Color.argb(66,120,210,255));g.drawCircle(dr[i][0],dr[i][1]+bob,20+(float)Math.sin(tk*.15f+i)*6,p);
-p.setColor(Color.rgb(90,190,255));Path d=new Path();d.moveTo(dr[i][0],dr[i][1]+bob-20);
-d.quadTo(dr[i][0]+15,dr[i][1]+bob+6,dr[i][0],dr[i][1]+bob+16);
-d.quadTo(dr[i][0]-15,dr[i][1]+bob+6,dr[i][0],dr[i][1]+bob-20);g.drawPath(d,p);
-p.setColor(Color.argb(210,255,255,255));g.drawCircle(dr[i][0]-5,dr[i][1]+bob+3,4,p);}
-for(float[]e:sc){shadow(e[0]+30,460,42);scorpion(e);}
-shadow(px+15,460,30);if(inv%10<6)hero();
-for(float[]a:pt){p.setColor(Color.argb(200,150,220,255));g.drawCircle(a[0],a[1],4,p);}
-if(state==2){float o=(1-camP)*520;camel(3310+o,392,camP>=1);camel(3450+o,398,camP>=1);}}
-void oasis(){palm(3140);palm(3520);
-p.setColor(Color.rgb(190,132,76));g.drawOval(3160,452,3560,528,p);
-float f=state==2?Math.min(1,pour/.7f):0,w=(120+300*f)*col/12f;
-if(w>4){p.setColor(Color.rgb(46,160,220));g.drawOval(3360-w/2,466,3360+w/2,516,p);
-p.setColor(Color.argb(150,200,240,255));
-for(int i=0;i<4;i++)g.drawOval(3360-w/3+i*36,478+(i%2)*14,3360-w/3+i*36+52,486+(i%2)*14,p);}}
-void palm(float x){p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-p.setColor(Color.rgb(120,80,45));p.setStrokeWidth(13);
-Path t=new Path();t.moveTo(x,466);t.quadTo(x+8,400,x+26,348);g.drawPath(t,p);
-p.setColor(Color.rgb(46,140,80));p.setStrokeWidth(8);
-for(int i=0;i<6;i++){float a=-2.7f+i*.55f;Path f=new Path();f.moveTo(x+26,348);
-f.quadTo(x+26+(float)Math.cos(a)*55,348+(float)Math.sin(a)*42-16,x+26+(float)Math.cos(a)*92,348+(float)Math.sin(a)*42+26);g.drawPath(f,p);}
-p.setStyle(Paint.Style.FILL);}
-void hero(){float sw=(L||R)&&gr?(float)Math.sin(tk*.45f)*13:0,dir=faceR?1:-1;
-g.save();g.translate(px+15,py);
-p.setColor(Color.rgb(170,40,50));Path c=new Path();c.moveTo(-dir*4,16);
-c.quadTo(-dir*30,34+sw*.4f,-dir*24,58);c.lineTo(-dir*2,54);c.close();g.drawPath(c,p);
-p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-p.setColor(Color.rgb(70,50,90));p.setStrokeWidth(10);
-if(gr){g.drawLine(-4,42,-6+sw,62,p);g.drawLine(6,42,8-sw,62,p);}
-else{g.drawLine(-4,42,-12,56,p);g.drawLine(6,42,16,52,p);}
-p.setColor(Color.rgb(240,200,150));p.setStrokeWidth(9);
-g.drawLine(dir*8,24,dir*24,34-sw*.5f,p);
-p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(245,240,225));
-g.drawRoundRect(-13,14,15,46,8,8,p);
-p.setColor(Color.rgb(200,60,50));g.drawRect(-13,36,15,44,p);
-p.setColor(Color.rgb(240,200,150));g.drawCircle(dir*3,4,13,p);
-p.setColor(Color.WHITE);g.drawArc(-12,-12,16,8,180,180,true,p);
-g.drawRect(-12,-4,28,5,p);
-p.setColor(Color.BLACK);g.drawCircle(dir*9,4,2.5f,p);
-p.setColor(Color.rgb(150,90,40));g.drawRoundRect(-dir*24-8,22,-dir*24+8,44,6,6,p);
-g.restore();}
-void scorpion(float[]e){g.save();g.translate(e[0]+30,446);g.scale(e[1],1);
-p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-p.setColor(Color.rgb(90,40,30));p.setStrokeWidth(6);
-for(int i=0;i<3;i++){float s=(float)Math.sin(tk*.5f+i)*5;
-g.drawLine(-14+i*14,6,-22+i*14+s,16,p);g.drawLine(-14+i*14,6,-6+i*14-s,16,p);}
-p.setStrokeWidth(9);Path t=new Path();t.moveTo(-30,-4);
-t.quadTo(-52,-26,-34,-40);g.drawPath(t,p);
-p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(160,60,40));
-g.drawOval(-36,-16,34,12,p);g.drawCircle(-34,-42,9,p);
-p.setColor(Color.rgb(120,40,30));g.drawOval(24,-10,52,8,p);
-g.drawOval(30,2,54,16,p);
-p.setColor(Color.BLACK);g.drawCircle(28,-6,3,p);g.restore();}
-void camel(float x,float y,boolean drink){
-float sw=drink?0:(float)Math.sin(tk*.35f)*10;
-float bob=drink?0:Math.abs((float)Math.sin(tk*.35f))*4;
-g.save();g.translate(x,y-bob);shadow(0,58+bob,58);
-p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
-p.setColor(Color.rgb(150,105,60));p.setStrokeWidth(10);
-g.drawLine(-36,16,-38+sw,58,p);g.drawLine(-20,18,-18-sw,58,p);
-g.drawLine(30,16,32-sw,58,p);g.drawLine(44,14,42+sw,58,p);
-p.setStrokeWidth(7);g.drawLine(56,-8,66,24,p);
-p.setStyle(Paint.Style.FILL);p.setColor(Color.rgb(196,144,84));
-g.drawOval(-58,-24,58,24,p);g.drawOval(-24,-46,24,-12,p);
-p.setColor(Color.rgb(170,40,50));g.drawRect(-22,-34,22,-14,p);
-p.setColor(Color.rgb(240,200,90));g.drawRect(-22,-20,22,-14,p);
-p.setStyle(Paint.Style.STROKE);p.setColor(Color.rgb(196,144,84));p.setStrokeWidth(17);
-float hy=drink?34:-38;Path n=new Path();n.moveTo(-46,-12);
-n.quadTo(-72,-6,-78,hy);g.drawPath(n,p);
-p.setStyle(Paint.Style.FILL);g.drawOval(-96,hy-9,-66,hy+9,p);
-p.setColor(Color.rgb(120,80,45));g.drawCircle(-80,hy-12,6,p);
-p.setColor(Color.BLACK);g.drawCircle(-84,hy-2,3,p);g.restore();}
-void txt(String s,float x,float y,float sz,int c){p.setColor(c);p.setTextSize(sz);
-p.setTextAlign(Paint.Align.CENTER);p.setFakeBoldText(true);g.drawText(s,x,y,p);}
-void hud(){if(state==0){txt("THE OASIS KEEPER",480,190,54,Color.WHITE);
-txt("Collect the drops and fill the oasis",480,240,27,Color.rgb(255,236,200));
-txt("Tap to Start",480,330,34,Color.WHITE);return;}
-txt("Drops "+col+"/12",120,44,28,Color.WHITE);
-for(int i=0;i<hp;i++){p.setColor(Color.rgb(230,60,70));
-g.drawCircle(852+i*36,36,13,p);g.drawCircle(842+i*36,28,9,p);g.drawCircle(862+i*36,28,9,p);}
-if(msgT>0)txt(msg,480,92,30,Color.WHITE);
-if(state==1){btn(70,470,"<");btn(180,470,">");btn(880,462,"JUMP");}
-if(state==2&&pour>1.1f){txt("Life returned to the oasis!",480,150,42,Color.WHITE);
-txt("The camels can drink again",480,196,27,Color.rgb(255,236,200));
-txt("Tap to Play Again",480,262,30,Color.WHITE);}
-if(state==3){txt("The journey ended",480,220,46,Color.WHITE);
-txt("Tap to Play Again",480,290,30,Color.WHITE);}}
-void btn(float x,float y,String s){p.setColor(Color.argb(90,20,20,40));
-g.drawCircle(x,y,s.length()>1?52:46,p);
-p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(180,255,255,255));p.setStrokeWidth(3);
-g.drawCircle(x,y,s.length()>1?52:46,p);p.setStyle(Paint.Style.FILL);
-txt(s,x,y+10,s.length()>1?22:36,Color.WHITE);}
-public boolean onTouchEvent(MotionEvent e){int a=e.getActionMasked();
-if(a==MotionEvent.ACTION_DOWN){
-if(state==0){reset();state=1;return true;}
-if(state==3||(state==2&&pour>1.1f)){reset();state=1;return true;}}
-if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN){
-int i=e.getActionIndex();float x=(e.getX(i)-ox)/vs,y=(e.getY(i)-oy)/vs;
-if(y>400&&x>800)jq=true;}
-L=R=J=false;
-if(a!=MotionEvent.ACTION_UP&&a!=MotionEvent.ACTION_CANCEL)
-for(int i=0;i<e.getPointerCount();i++){
-float x=(e.getX(i)-ox)/vs,y=(e.getY(i)-oy)/vs;
-if(y>400){if(x<125)L=true;else if(x<235)R=true;else if(x>800)J=true;}}
-return true;}
-}}
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.DocumentsContract;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+
+    String lang = "ar";
+    String page = "home";
+    String fromPage = "folder";
+    String country = "MA";
+    String currentLogo = "";
+    String currentTitle = "";
+
+    ArrayList<String> names = new ArrayList<>();
+    ArrayList<String> urls = new ArrayList<>();
+    ArrayList<String> logos = new ArrayList<>();
+
+    MediaPlayer player;
+    boolean preparing = false;
+    boolean playing = false;
+    Handler handler = new Handler(Looper.getMainLooper());
+    HashMap<String, Bitmap> logoCache = new HashMap<>();
+
+    LinearLayout root;
+    TextView titleView;
+    ImageView disc;
+    Button playBtn;
+    float angle = 0;
+
+    String t(String ar, String en, String fr) {
+        if (lang.equals("en")) return en;
+        if (lang.equals("fr")) return fr;
+        return ar;
+    }
+
+    String countryName(String cc) {
+        return new Locale("", cc).getDisplayCountry(new Locale(lang));
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        lang = getSharedPreferences("app", MODE_PRIVATE)
+            .getString("lang", "ar");
+        showHome();
+        handler.postDelayed(this::spin, 50);
+    }
+
+    void spin() {
+        if (playing && disc != null) {
+            angle = (angle + 1.5f) % 360;
+            disc.setRotation(angle);
+        }
+        handler.postDelayed(this::spin, 50);
+    }
+
+    LinearLayout base(String title) {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.parseColor("#121212"));
+        root.setPadding(40, 50, 40, 40);
+
+        titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextColor(Color.WHITE);
+        titleView.setTextSize(24);
+        titleView.setGravity(Gravity.CENTER);
+        root.addView(titleView);
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(box);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        return box;
+    }
+
+    Button btn(LinearLayout box, String text, View.OnClickListener click) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setOnClickListener(click);
+        box.addView(b);
+        return b;
+    }
+
+    TextView label(LinearLayout box, String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.LTGRAY);
+        tv.setGravity(Gravity.CENTER);
+        box.addView(tv);
+        return tv;
+    }
+
+    void showHome() {
+        page = "home";
+        LinearLayout box = base(t("الموسيقى", "Music", "Musique"));
+        btn(box, t("المجلد", "Folder", "Dossier"), v -> pickFolder());
+        btn(box, t("الراديو", "Radio", "Radio"), v -> showRadio());
+        btn(box, t("راديو FM", "FM Radio", "Radio FM"), v -> showFm());
+        btn(box, t("المكتبة الحرة", "Free Library", "Bibliothèque libre"),
+            v -> showFree());
+        label(box, t("اللغة", "Language", "Langue"));
+        btn(box, "العربية", v -> setLang("ar"));
+        btn(box, "English", v -> setLang("en"));
+        btn(box, "Français", v -> setLang("fr"));
+    }
+
+    void setLang(String l) {
+        lang = l;
+        getSharedPreferences("app", MODE_PRIVATE)
+            .edit().putString("lang", l).apply();
+        showHome();
+    }
+
+    // ---------- المجلد ----------
+    void pickFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        startActivityForResult(i, 1);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == 1 && res == RESULT_OK && data != null) {
+            Uri tree = data.getData();
+            getContentResolver().takePersistableUriPermission(tree,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            names.clear(); urls.clear(); logos.clear();
+            scanFolder(tree, DocumentsContract.getTreeDocumentId(tree), 0);
+            fromPage = "folder";
+            showList(t("المجلد", "Folder", "Dossier"));
+        }
+    }
+
+    void scanFolder(Uri tree, String docId, int depth) {
+        if (depth > 3 || names.size() >= 300) return;
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId);
+        try (android.database.Cursor c = getContentResolver().query(children,
+                new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE},
+                null, null, null)) {
+            if (c == null) return;
+            while (c.moveToNext()) {
+                String id = c.getString(0);
+                String name = c.getString(1);
+                String mime = c.getString(2);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    scanFolder(tree, id, depth + 1);
+                } else if (mime != null && mime.startsWith("audio")) {
+                    names.add(name);
+                    urls.add(DocumentsContract
+                        .buildDocumentUriUsingTree(tree, id).toString());
+                    logos.add("");
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // ---------- الراديو ----------
+    void showRadio() {
+        page = "radio";
+        LinearLayout box = base(t("الراديو", "Radio", "Radio"));
+        String[] codes = {"MA", "DZ", "TN", "EG", "LB", "SA", "AE",
+            "FR", "ES", "GB", "US", "DE", "IT", "TR"};
+        label(box, t("اختر البلد", "Choose country", "Choisir le pays"));
+        for (String cc : codes) {
+            btn(box, countryName(cc), v -> loadRadio(cc));
+        }
+        btn(box, t("رجوع", "Back", "Retour"), v -> showHome());
+    }
+
+    void loadRadio(String cc) {
+        country = cc;
+        LinearLayout box = base(countryName(cc));
+        label(box, t("جار التحميل", "Loading", "Chargement"));
+        new Thread(() -> {
+            List<Sources.Item> items = Sources.radio(cc);
+            runOnUiThread(() -> {
+                names.clear(); urls.clear(); logos.clear();
+                for (Sources.Item it : items) {
+                    names.add(it.title);
+                    urls.add(it.url);
+                    logos.add(it.logo);
+                }
+                fromPage = "radio";
+                showList(countryName(cc) + " • " + names.size() + " "
+                    + t("محطة", "stations", "stations"));
+            });
+        }).start();
+    }
+
+    // ---------- FM ----------
+    void showFm() {
+        page = "fm";
+        names.clear(); urls.clear(); logos.clear();
+        String[][] fm = {
+            {"إذاعة محمد السادس للقرآن الكريم", "98.3"},
+            {"الإذاعة الوطنية", "97.6"},
+            {"راديو دوزيم", "104.0"},
+            {"هيت راديو", "100.3"},
+            {"راديو مارس", "91.2"},
+            {"أصوات", "95.1"},
+            {"ميد راديو", "99.9"},
+            {"راديو بلوس", "96.7"}
+        };
+        for (String[] s : fm) {
+            names.add(s[0] + "  FM " + s[1]);
+            urls.add("");
+            logos.add("");
+        }
+        fromPage = "fm";
+        showList(t("راديو FM", "FM Radio", "Radio FM") + " • "
+            + t("طنجة", "Tangier", "Tanger"));
+    }
+
+    // ---------- المكتبة الحرة ----------
+    void showFree() {
+        page = "free";
+        LinearLayout box = base(
+            t("المكتبة الحرة", "Free Library", "Bibliothèque libre"));
+        EditText input = new EditText(this);
+        input.setHint(t("ابحث", "Search", "Rechercher"));
+        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(Color.GRAY);
+        box.addView(input);
+        btn(box, t("بحث", "Search", "Rechercher"), v -> {
+            String q = input.getText().toString().trim();
+            if (!q.isEmpty()) searchFree(q);
+        });
+        btn(box, t("رجوع", "Back", "Retour"), v -> showHome());
+    }
+
+    void searchFree(String q) {
+        LinearLayout box = base(q);
+        label(box, t("جار البحث", "Searching", "Recherche"));
+        new Thread(() -> {
+            List<Sources.Item> items = Sources.freeLibrary(q);
+            runOnUiThread(() -> {
+                names.clear(); urls.clear(); logos.clear();
+                for (Sources.Item it : items) {
+                    String line = it.title;
+                    if (!it.sub.isEmpty()) line += "\n" + it.sub;
+                    line += " • " + it.source;
+                    names.add(line);
+                    urls.add(it.url);
+                    logos.add(it.logo);
+                }
+                fromPage = "free";
+                showList(q + " • " + names.size());
+            });
+        }).start();
+    }
+
+    // ---------- القائمة ----------
+    void showList(String title) {
+        page = "list";
+        LinearLayout box = base(title);
+        if (names.isEmpty())
+            label(box, t("لا توجد نتائج", "No results", "Aucun résultat"));
+        for (int i = 0; i < names.size(); i++) {
+            final int index = i;
+            Button b = btn(box, names.get(i), v -> {
+                if (urls.get(index).isEmpty()) {
+                    Toast.makeText(this,
+                        t("هذه محطة FM، شغلها من راديو الهاتف",
+                          "FM station, use the phone radio",
+                          "Station FM, utilisez la radio du téléphone"),
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+                currentTitle = names.get(index);
+                currentLogo = logos.get(index);
+                play(urls.get(index));
+                showPlayer();
+            });
+            b.setSingleLine(false);
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        }
+        if (fromPage.equals("radio"))
+            label(box, "Radio data by Online Radios");
+        btn(box, t("رجوع", "Back", "Retour"), v -> backFromList());
+    }
+
+    void backFromList() {
+        if (fromPage.equals("radio")) showRadio();
+        else if (fromPage.equals("free")) showFree();
+        else showHome();
+    }
+
+    // ---------- المشغل ----------
+    void showPlayer() {
+        page = "player";
+        LinearLayout box = base(currentTitle);
+        disc = new ImageView(this);
+        int size = (int) (260 * getResources().getDisplayMetrics().density);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = 60;
+        lp.bottomMargin = 60;
+        box.addView(disc, lp);
+        if (fromPage.equals("radio") || fromPage.equals("free")) {
+            loadDiscLogo(currentLogo);
+        } else {
+            disc.setImageResource(android.R.drawable.ic_media_play);
+        }
+        playBtn = btn(box, playing || preparing ? "⏸" : "▶", v -> toggle());
+        btn(box, t("رجوع", "Back", "Retour"), v -> backFromPlayer());
+    }
+
+    void backFromPlayer() {
+        disc = null;
+        if (fromPage.equals("radio")) loadRadio(country);
+        else if (fromPage.equals("fm")) showFm();
+        else if (fromPage.equals("free")) showFree();
+        else showList(t("المجلد", "Folder", "Dossier"));
+    }
+
+    void loadDiscLogo(String url) {
+        if (url == null || url.isEmpty()) {
+            disc.setImageResource(android.R.drawable.ic_dialog_dialer);
+            return;
+        }
+        Bitmap cached = logoCache.get(url);
+        if (cached != null) {
+            disc.setImageBitmap(cached);
+            return;
+        }
+        disc.setImageResource(android.R.drawable.ic_dialog_dialer);
+        new Thread(() -> {
+            try {
+                Bitmap b = BitmapFactory.decodeStream(new URL(url).openStream());
+                if (b != null) {
+                    logoCache.put(url, b);
+                    runOnUiThread(() -> { if (disc != null) disc.setImageBitmap(b); });
+                }
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
+    void play(String url) {
+        stopPlayer();
+        try {
+            player = new MediaPlayer();
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build());
+            player.setDataSource(this, Uri.parse(url));
+            preparing = true;
+            player.setOnPreparedListener(mp -> {
+                preparing = false;
+                playing = true;
+                mp.start();
+                if (playBtn != null) playBtn.setText("⏸");
+            });
+            player.setOnErrorListener((mp, what, extra) -> {
+                preparing = false;
+                playing = false;
+                Toast.makeText(this,
+                    t("لا يعمل، جرّب آخر", "Not working, try another",
+                      "Ne fonctionne pas, essayez un autre"),
+                    Toast.LENGTH_SHORT).show();
+                if (playBtn != null) playBtn.setText("▶");
+                return true;
+            });
+            player.prepareAsync();
+            handler.postDelayed(() -> {
+                if (preparing) {
+                    preparing = false;
+                    stopPlayer();
+                    Toast.makeText(this,
+                        t("لا يستجيب", "Not responding", "Pas de réponse"),
+                        Toast.LENGTH_SHORT).show();
+                    if (playBtn != null) playBtn.setText("▶");
+                }
+            }, 12000);
+        } catch (Exception e) {
+            Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    void toggle() {
+        if (player == null) return;
+        if (playing) {
+            player.pause();
+            playing = false;
+            playBtn.setText("▶");
+        } else if (!preparing) {
+            player.start();
+            playing = true;
+            playBtn.setText("⏸");
+        }
+    }
+
+    void stopPlayer() {
+        if (player != null) {
+            try { player.stop(); } catch (Exception ignored) {}
+            player.release();
+            player = null;
+        }
+        playing = false;
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (page.equals("player")) backFromPlayer();
+        else if (page.equals("list")) backFromList();
+        else if (!page.equals("home")) showHome();
+        else super.onBackPressed();
+    }
+}
